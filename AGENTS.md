@@ -8,6 +8,7 @@
 Always run commands through the Makefile (repo root); do not retype the underlying `dotnet`/`pwsh` commands. `make help` lists targets, `make setup` is the first-run setup, `make quality` runs every gate (needs Docker).
 The Makefile is for local development only; CI (`.github/workflows/quality.yml`) does not use it.
 Add new commands as Makefile targets with a `## description`. Do not add helper scripts.
+Recipes run in `pwsh` (`SHELL := pwsh`) on every OS so GNU make on Windows works without `sh`/`grep`/`rm`. Write recipes in PowerShell syntax, and escape `$` as `$$`.
 
 ## Development Rules
 - README.md is for end users only. Developer information belongs here, not in the README.
