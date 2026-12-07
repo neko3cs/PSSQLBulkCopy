@@ -85,7 +85,7 @@ int,nvarchar,int,bit?
 |varbinary        |byte[]         |
 |varchar          |string         |
 |variant          |object         |
-|xml              |XmlElement     |
+|xml              |string         |
 |udt              |-              |
 |structured       |-              |
 |date             |DateTime       |
@@ -101,8 +101,10 @@ int,nvarchar,int,bit?
   - `binary` / `varbinary` / `image` / `timestamp`: 16進数文字列。先頭の`0x`は任意（例: `0xDEADBEEF`）
   - `xml`: XML文字列（カンマを含められないため注意）
   - `variant`: 文字列としてそのまま扱います
-- byte[], object, XmlElementのSQL Serverへの実機バルクコピーは動作未確認です
-  - TODO: 自動テスト基盤の整備（Issue #9）で検証する
+  - `datetimeoffset`は同一時点がUTCに正規化されて登録されます（オフセット自体は保持されません）
+  - `timestamp`はSQL Serverが自動採番する列（rowversion）のため、値を書き込むテーブルには使用できません
+- `xml`は整形式（DTDなし）であることを検証したうえで、文字列のままSQL Serverへ渡します
+- 全てのサポート型は、SQL Server on Linuxコンテナを用いたインテグレーションテストでバルクコピーできることを確認しています
 
 ## 参考文献
 

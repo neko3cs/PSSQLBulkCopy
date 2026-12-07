@@ -45,6 +45,10 @@ namespace PSSQLBulkCopy
           {
             value = DBNull.Value;
           }
+          else if (types[i].GetNullableUnderlyingTypeString() is "xml")
+          {
+            value = ValidateXml(columns[i]);
+          }
           else if (types[i].GetNullableUnderlyingTypeString() is "bit")
           {
             value = Convert.ToBoolean(Convert.ToInt16(columns[i]));
@@ -73,19 +77,24 @@ namespace PSSQLBulkCopy
         return DateTimeOffset.Parse(text.Trim(), CultureInfo.InvariantCulture);
       if (targetType == typeof(byte[]))
         return ParseHex(text);
-      if (targetType == typeof(XmlElement))
-      {
-        // XXE対策: DTDを禁止し、外部リソースを解決しない
-        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
-        var document = new XmlDocument { XmlResolver = null };
-        using (var reader = XmlReader.Create(new StringReader(text), settings))
-          document.Load(reader);
-        return document.DocumentElement;
-      }
       if (targetType == typeof(object))
         return text;
 
       return Convert.ChangeType(text, targetType);
+    }
+
+    // SqlBulkCopyはxml列に文字列を要求するため、整形式であることだけを検証して文字列のまま渡す。
+    // XXE対策: DTDを禁止し、外部リソースを解決しない
+    private static string ValidateXml(string text)
+    {
+      var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+      using (var reader = XmlReader.Create(new StringReader(text), settings))
+      {
+        while (reader.Read())
+        {
+        }
+      }
+      return text;
     }
 
     // 16進数文字列（先頭の "0x" は任意）をバイト配列へ変換する
