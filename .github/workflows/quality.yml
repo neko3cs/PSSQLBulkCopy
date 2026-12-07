@@ -51,8 +51,8 @@ jobs:
           dotnet tool run reportgenerator -reports:"coverage/**/coverage.cobertura.xml" -targetdir:coverage/merged -reporttypes:"Cobertura;TextSummary"
           Get-Content coverage/merged/Summary.txt
           [xml]$xml = Get-Content coverage/merged/Cobertura.xml
-          $line = [double]$xml.coverage.'line-rate' * 100
-          $branch = [double]$xml.coverage.'branch-rate' * 100
+          $line = [double]$xml.DocumentElement.GetAttribute('line-rate') * 100
+          $branch = [double]$xml.DocumentElement.GetAttribute('branch-rate') * 100
           "line: $line% / branch: $branch%"
           if ($line -lt 80 -or $branch -lt 70) { throw "カバレッジ基準を満たしていません。" }
 
