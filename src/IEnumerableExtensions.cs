@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Xml;
 
@@ -74,8 +75,11 @@ namespace PSSQLBulkCopy
         return ParseHex(text);
       if (targetType == typeof(XmlElement))
       {
-        var document = new XmlDocument();
-        document.LoadXml(text);
+        // XXE対策: DTDを禁止し、外部リソースを解決しない
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+        var document = new XmlDocument { XmlResolver = null };
+        using (var reader = XmlReader.Create(new StringReader(text), settings))
+          document.Load(reader);
         return document.DocumentElement;
       }
       if (targetType == typeof(object))
