@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Xml;
+
 
 namespace PSSQLBulkCopy
 {
@@ -32,7 +32,7 @@ namespace PSSQLBulkCopy
       { "varbinary"        , typeof(byte[]) },
       { "varchar"          , typeof(string) },
       { "variant"          , typeof(object) },
-      { "xml"              , typeof(XmlElement) },
+      { "xml"              , typeof(string) },
       { "date"             , typeof(DateTime) },
       { "time"             , typeof(TimeSpan) },
       { "datetime2"        , typeof(DateTime) },

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="PSSQLBulkCopy.Tests/PSSQLBulkCopy.Tests.csproj" />
+  <Project Path="PSSQLBulkCopy/PSSQLBulkCopy.csproj" />
+</Solution>

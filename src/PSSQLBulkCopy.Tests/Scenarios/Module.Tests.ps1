@@ -1,0 +1,80 @@
+﻿# モジュール検証（DB 不要）。PowerShell 7+ / Windows PowerShell 5.1 の両方で実行できる。
+BeforeAll {
+  . (Join-Path $PSScriptRoot 'TestHelper.ps1')
+  $script:ManifestPath = Get-TestModuleManifestPath
+  Import-Module $script:ManifestPath -Force
+  $script:Csv = Get-TestCsvPath
+}
+
+AfterAll {
+  Remove-Module PSSQLBulkCopy -Force -ErrorAction SilentlyContinue
+}
+
+Describe 'モジュールマニフェスト' -Tag 'Module' {
+  It 'Test-ModuleManifest が成功する' {
+    { Test-ModuleManifest -Path $script:ManifestPath -ErrorAction Stop } | Should -Not -Throw
+  }
+
+  It '公開コマンドレットは Invoke-SqlBulkCopy のみである' {
+    $commands = Get-Command -Module PSSQLBulkCopy
+    $commands.Name | Should -Be @('Invoke-SqlBulkCopy')
+  }
+}
+
+Describe 'Invoke-SqlBulkCopy のパラメーター' -Tag 'Module' {
+  It 'ServerInstance の既定値は実行端末のコンピューター名である' {
+    [PSSQLBulkCopy.InvokeSqlBulkCopyCmdlet]::new().ServerInstance | Should -Be ([Environment]::MachineName)
+  }
+
+  It 'ConnectionTimeout の既定値は 15 秒である' {
+    [PSSQLBulkCopy.InvokeSqlBulkCopyCmdlet]::new().ConnectionTimeout | Should -Be 15
+  }
+
+  It 'ServerInstance を省略してもパラメーター検証エラーにならない' {
+    $bad = Join-Path $TestDrive 'bad.csv'
+    Set-Content -Path $bad -Value @('A', 'int')
+    $err = Get-ThrownException { Invoke-SqlBulkCopy -Database d -Username u -Password p -TableName t -CsvFilePath $bad -ErrorAction Stop }
+    $err | Should -Not -BeNullOrEmpty
+    $err | Should -Not -BeOfType [System.Management.Automation.ParameterBindingException]
+  }
+
+  It 'ConnectionTimeout が <Value> の場合は範囲外としてエラーになる' -ForEach @(
+    @{ Value = -1 }, @{ Value = 65535 }
+  ) {
+    $err = Get-ThrownException { Invoke-SqlBulkCopy -Database d -Username u -Password p -TableName t -CsvFilePath $script:Csv -ConnectionTimeout $Value -ErrorAction Stop }
+    $err | Should -BeOfType [System.Management.Automation.ParameterBindingException]
+  }
+
+  It 'ConnectionTimeout の境界値 <Value> はパラメーター検証を通過する' -ForEach @(
+    @{ Value = 0 }, @{ Value = 65534 }
+  ) {
+    # 不正な CSV を渡し、検証通過後に接続前の CSV 検証エラーで止まることを確かめる
+    $bad = Join-Path $TestDrive 'bad.csv'
+    Set-Content -Path $bad -Value @('A', 'int')
+    $err = Get-ThrownException { Invoke-SqlBulkCopy -Database d -Username u -Password p -TableName t -CsvFilePath $bad -ConnectionTimeout $Value -ErrorAction Stop }
+    $err | Should -Not -BeNullOrEmpty
+    $err | Should -Not -BeOfType [System.Management.Automation.ParameterBindingException]
+  }
+
+  It '必須パラメーター <Name> を省略するとエラーになる' -ForEach @(
+    @{ Name = 'Database' }, @{ Name = 'Username' }, @{ Name = 'Password' }, @{ Name = 'TableName' }, @{ Name = 'CsvFilePath' }
+  ) {
+    (Get-Command Invoke-SqlBulkCopy).Parameters[$Name].Attributes.Where({ $_ -is [System.Management.Automation.ParameterAttribute] }).Mandatory |
+      Should -BeTrue
+  }
+
+  It 'CSV が 3 行未満の場合は接続せずに失敗する' {
+    $bad = Join-Path $TestDrive 'short.csv'
+    Set-Content -Path $bad -Value @('A', 'int')
+    { Invoke-SqlBulkCopy -ServerInstance '192.0.2.1' -Database d -Username u -Password p -TableName t -CsvFilePath $bad -ErrorAction Stop } |
+      Should -Throw
+  }
+}
+
+Describe 'ヘルプ表示' -Tag 'Module' {
+  It 'Get-Help でパラメーターの説明が表示される' {
+    $help = Get-Help Invoke-SqlBulkCopy -Full
+    $help | Should -Not -BeNullOrEmpty
+    $help.Name | Should -Be 'Invoke-SqlBulkCopy'
+  }
+}

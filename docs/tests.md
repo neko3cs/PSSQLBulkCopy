@@ -41,7 +41,7 @@
 
 ### テストデータと外部境界の扱い
 
-- **CSV フィクスチャ**: `test/Person.csv` をはじめとする UTF-8 テスト用 CSV ファイルをリポジトリ内またはテストプロジェクト内で管理する。
+- **CSV フィクスチャ**: `src/PSSQLBulkCopy.Tests/TestData/Person.csv` をはじめとする UTF-8 テスト用 CSV ファイルをテストプロジェクト内で管理する。
 - **SQL Server（外部境界）**:
   - ユニットテストでは SQL Server へ接続せず、CSV 行シーケンスを入力とする純粋ロジックのみを検証する。
   - インテグレーションテストおよびシナリオテストでは、**SQL Server をテストダブル（モック）で代替しない**。`SqlBulkCopy` は実サーバーとのプロトコル・型互換性・トランザクション挙動に強く依存するため、Docker 等で起動する本物の SQL Server on Linux コンテナを使用する。
@@ -53,13 +53,13 @@
 
 | 順 | 検証の種類 | 採否 | ツール・コマンド | 指標と閾値・基準 | 正本の場所 |
 | :---: | :--- | :---: | :--- | :--- | :--- |
-| 1 | フォーマット | 採用 | `dotnet format src/PSSQLBulkCopy.sln --verify-no-changes` | フォーマット違反 0 件 | `.editorconfig` / CI ワークフロー |
-| 2 | Lint（型チェック・ビルドを含む） | 採用 | `dotnet build src/PSSQLBulkCopy.sln --configuration Release -warnaserror` および `Test-ModuleManifest src/PSSQLBulkCopy.psd1` / `PSScriptAnalyzer` | コンパイルエラー 0 件、警告 0 件、マニフェスト検証エラー 0 件 | `src/PSSQLBulkCopy.csproj` / CI ワークフロー |
-| 3 | ユニットテスト | 採用 | `dotnet test --filter Category!=Integration`（xUnit） | 全テスト合格。ユニットテスト＋インテグレーションテスト合算でラインカバレッジ 80% 以上・ブランチカバレッジ 70% 以上（除外: 自動生成コード） | テストプロジェクト（`test/` 配下）・CI ワークフロー |
-| 4 | インテグレーションテスト | 採用 | `dotnet test --filter Category=Integration`（xUnit + Testcontainers） | 全テスト合格。カバレッジはユニットテストと合算で上記基準を満たすこと | テストプロジェクト（`test/` 配下）・CI ワークフロー |
-| 5 | シナリオテスト | 採用 | `Invoke-Pester`（Pester） | 全シナリオ合格（カバレッジ測定対象外） | Pester テストスクリプト（`test/` 配下）・CI ワークフロー |
-| 6 | ミューテーションテスト | 採用 | `dotnet stryker`（Stryker.NET） | CSV 変換層・型マッピング層を対象にミューテーションスコア 80% 以上 | Stryker 設定ファイル・CI ワークフロー |
-| 7 | セキュリティ検証（静的解析・依存ライブラリの脆弱性監査・Sanitizer） | 一部採用 | 依存脆弱性監査: `dotnet list src/PSSQLBulkCopy.sln package --vulnerable --include-transitive`<br/>静的解析: .NET セキュリティアナライザー（CA2100/CA3000 番台） | 重大度 Critical / High の未対応脆弱性 0 件（承認済み例外は期限と理由を記録して管理）。セキュリティアナライザーのエラー・高重大度警告 0 件。<br/>※Sanitizer（ASan/MSan 等）はアンマネージド C/C++ コードを含まない純粋なマネージド C# プロジェクトのため対象外 | `src/PSSQLBulkCopy.csproj` / CI ワークフロー |
+| 1 | フォーマット | 採用 | `dotnet format src/PSSQLBulkCopy.slnx --verify-no-changes` | フォーマット違反 0 件 | `.editorconfig` / CI ワークフロー |
+| 2 | Lint（型チェック・ビルドを含む） | 採用 | `dotnet build src/PSSQLBulkCopy.slnx --configuration Release -warnaserror` および `Test-ModuleManifest src/PSSQLBulkCopy/PSSQLBulkCopy.psd1` / `PSScriptAnalyzer` | コンパイルエラー 0 件、警告 0 件、マニフェスト検証エラー 0 件 | `src/PSSQLBulkCopy/PSSQLBulkCopy.csproj` / CI ワークフロー |
+| 3 | ユニットテスト | 採用 | `dotnet test --filter Category!=Integration`（xUnit） | 全テスト合格。ユニットテスト＋インテグレーションテスト合算でラインカバレッジ 80% 以上・ブランチカバレッジ 70% 以上（除外: 自動生成コード） | テストプロジェクト（`src/PSSQLBulkCopy.Tests/`）・CI ワークフロー |
+| 4 | インテグレーションテスト | 採用 | `dotnet test --filter Category=Integration`（xUnit + Testcontainers） | 全テスト合格。カバレッジはユニットテストと合算で上記基準を満たすこと | テストプロジェクト（`src/PSSQLBulkCopy.Tests/`）・CI ワークフロー |
+| 5 | シナリオテスト | 採用 | `Invoke-Pester`（Pester） | 全シナリオ合格（カバレッジ測定対象外） | Pester テストスクリプト（`src/PSSQLBulkCopy.Tests/Scenarios/`）・CI ワークフロー |
+| 6 | ミューテーションテスト | 採用 | `dotnet stryker`（Stryker.NET） | CSV 変換層・型マッピング層を対象にミューテーションスコア 80% 以上 | Stryker 設定ファイル（`src/PSSQLBulkCopy.Tests/stryker-config.json`）・CI ワークフロー |
+| 7 | セキュリティ検証（静的解析・依存ライブラリの脆弱性監査・Sanitizer） | 一部採用 | 依存脆弱性監査: `dotnet list src/PSSQLBulkCopy.slnx package --vulnerable --include-transitive`<br/>静的解析: .NET セキュリティアナライザー（CA2100/CA3000 番台） | 重大度 Critical / High の未対応脆弱性 0 件（承認済み例外は期限と理由を記録して管理）。セキュリティアナライザーのエラー・高重大度警告 0 件。<br/>※Sanitizer（ASan/MSan 等）はアンマネージド C/C++ コードを含まない純粋なマネージド C# プロジェクトのため対象外 | `src/PSSQLBulkCopy/PSSQLBulkCopy.csproj` / CI ワークフロー |
 
 ## 終了条件
 
@@ -80,13 +80,14 @@
 
 ### 重点リスク
 
-- **未確認データ型の変換失敗**: `byte[]`（`binary`, `image`, `timestamp`, `varbinary`）、`Guid`（`uniqueidentifier`）、`object`（`variant`）、`XmlElement`（`xml`）、`DateTimeOffset`（`datetimeoffset`）、`TimeSpan`（`time`）は、汎用型変換（`Convert.ChangeType`）では変換できない可能性が高いため、実 SQL Server を用いたインテグレーションテストでの重点検証対象とする。
+- **未確認データ型の変換失敗**: `byte[]`（`binary`, `image`, `timestamp`, `varbinary`）、`Guid`（`uniqueidentifier`）、`object`（`variant`）、`XmlElement` を想定していた `xml`（実機検証で `SqlBulkCopy` が `XmlElement` を書き込めないと判明したため、検証済みの文字列として扱う）、`DateTimeOffset`（`datetimeoffset`）、`TimeSpan`（`time`）は、汎用型変換（`Convert.ChangeType`）では変換できない可能性が高いため、実 SQL Server を用いたインテグレーションテストでの重点検証対象とする。
 - **パラメーター制約と既定値の不整合**: `ServerInstance` の省略時既定値適用および `ConnectionTimeout` の境界値（`0`、`65534`、負数、上限超過）の動作は、PowerShell ランタイム経由のシナリオテストで重点的に検証する。
 - **途中失敗時のトランザクションロールバック**: 複数行の途中で制約違反や型不整合が発生した場合に、先行行を含めて全件ロールバックされることを実 SQL Server に対して検証する。
 - **カルチャ依存の型変換**: `decimal` や `DateTime` の文字列変換が実行環境のカルチャ設定により異なる結果になるリスクがある。
 
 ### 検証限界と補完方針
 
-- **自動テスト基盤・CI の未整備**: 現状リポジトリには自動テストプロジェクト（xUnit / Pester）、CI ワークフロー、およびテスト用 SQL Server コンテナ環境が未構築である。基盤が整備されるまでは、品質ゲートのうちビルド検証以外は未確認として PR に記録し、ローカル環境での手動検証結果で補完する。
+- **コンテナランタイムの必要性**: インテグレーションテストおよびシナリオテストは Docker 等のコンテナランタイムを必要とする。コンテナを実行できない環境では未確認項目とその理由を PR に記録し、CI の結果で補完する。
+- **Windows ランナーでの DB 依存テスト**: GitHub Actions の Windows ランナーでは Linux コンテナを起動できないため、Windows PowerShell 5.1 では DB 不要のモジュール検証（`Module.Tests.ps1`）のみを自動実行する。DB を用いた業務フローの 5.1 での確認は Windows 端末での受け入れテストで補完する。
 - **Windows PowerShell 5.1 の実行環境制約**: Windows PowerShell 5.1 は Windows 専用であるため、Linux / macOS のみの開発環境では検証できない。CI の Windows ランナーまたは Windows 端末での受け入れテストで補完する。
 - **大容量 CSV のメモリ上限**: インメモリ `DataTable` 方式のため、数百万行規模のデータに対するメモリ消費・タイムアウト挙動は通常の自動テストでは網羅しない。大量データ投入時は利用者が事前にテスト環境で試走して確認する。

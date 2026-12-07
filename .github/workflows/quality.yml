@@ -1,0 +1,116 @@
+name: Quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  SOLUTION: src/PSSQLBulkCopy.slnx
+
+jobs:
+  # docs/tests.md の品質ゲート 1〜7（Linux ランナー。SQL Server on Linux コンテナを使用）
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: ツールの復元
+        run: dotnet tool restore
+
+      - name: 1. フォーマット
+        run: dotnet format $SOLUTION --verify-no-changes
+
+      - name: 2. Lint（Release ビルド・警告をエラー扱い）
+        run: dotnet build $SOLUTION --configuration Release -warnaserror
+
+      - name: 3. ユニットテスト
+        run: >
+          dotnet test $SOLUTION --configuration Release --no-build
+          --filter "Category!=Integration"
+          --collect:"XPlat Code Coverage" --results-directory coverage/unit
+
+      - name: 4. インテグレーションテスト（Testcontainers）
+        run: >
+          dotnet test $SOLUTION --configuration Release --no-build
+          --filter "Category=Integration"
+          --collect:"XPlat Code Coverage" --results-directory coverage/integration
+
+      - name: カバレッジ基準（ライン 80% 以上・ブランチ 70% 以上）
+        shell: pwsh
+        run: |
+          dotnet tool run reportgenerator -reports:"coverage/**/coverage.cobertura.xml" -targetdir:coverage/merged -reporttypes:"Cobertura;TextSummary"
+          Get-Content coverage/merged/Summary.txt
+          [xml]$xml = Get-Content coverage/merged/Cobertura.xml
+          $line = [double]$xml.DocumentElement.GetAttribute('line-rate') * 100
+          $branch = [double]$xml.DocumentElement.GetAttribute('branch-rate') * 100
+          "line: $line% / branch: $branch%"
+          if ($line -lt 80 -or $branch -lt 70) { throw "カバレッジ基準を満たしていません。" }
+
+      - name: モジュールのビルド
+        run: dotnet publish src/PSSQLBulkCopy/PSSQLBulkCopy.csproj --configuration Release --output artifacts/PSSQLBulkCopy
+
+      - name: 2. Lint（Test-ModuleManifest / PSScriptAnalyzer）
+        shell: pwsh
+        run: |
+          Test-ModuleManifest -Path artifacts/PSSQLBulkCopy/PSSQLBulkCopy.psd1 -ErrorAction Stop | Out-Null
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $results = 'src/PSSQLBulkCopy/PSSQLBulkCopy.psd1', 'src/PSSQLBulkCopy.Tests/Scenarios' |
+            ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Recurse -Severity Error, Warning }
+          $results | Format-Table RuleName, Severity, ScriptName, Line
+          if ($results) { throw "PSScriptAnalyzer の指摘があります。" }
+
+      - name: 5. シナリオテスト（Pester / PowerShell 7+）
+        shell: pwsh
+        run: |
+          Install-Module Pester -MinimumVersion 5.0 -Force -SkipPublisherCheck -Scope CurrentUser
+          Invoke-Pester -Path src/PSSQLBulkCopy.Tests/Scenarios -Output Detailed -CI
+
+      - name: 6. ミューテーションテスト（Stryker.NET）
+        working-directory: src/PSSQLBulkCopy.Tests
+        run: dotnet tool run dotnet-stryker --config-file stryker-config.json
+
+      - name: 7. セキュリティ検証（依存ライブラリの脆弱性監査）
+        run: |
+          dotnet list $SOLUTION package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -Eq '^\s*>.*\b(Critical|High)\b' vulnerable.txt; then
+            echo "Critical / High の脆弱性が検出されました。"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: |
+            coverage/merged
+            src/PSSQLBulkCopy.Tests/StrykerOutput
+          if-no-files-found: ignore
+
+  # Windows PowerShell 5.1 でのモジュール検証（Windows ランナーでは Linux コンテナを使えないため DB 不要の検証のみ）
+  module-windows-powershell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: モジュールのビルド
+        run: dotnet publish src/PSSQLBulkCopy/PSSQLBulkCopy.csproj --configuration Release --output artifacts/PSSQLBulkCopy
+
+      - name: Pester（Windows PowerShell 5.1）
+        shell: powershell
+        run: |
+          Install-Module Pester -MinimumVersion 5.0 -Force -SkipPublisherCheck -Scope CurrentUser
+          Invoke-Pester -Path src/PSSQLBulkCopy.Tests/Scenarios/Module.Tests.ps1 -Output Detailed -CI

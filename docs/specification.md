@@ -72,7 +72,7 @@
 | `varbinary` | バイト配列 (`byte[]`) | |
 | `varchar` | 文字列 (`string`) | |
 | `variant` | 汎用オブジェクト (`object`) | |
-| `xml` | XML 要素 (`XmlElement`) | |
+| `xml` | 文字列 (`string`)。整形式 XML であることを検証して設定する | |
 | `date` | 日時 (`DateTime`) | |
 | `time` | 時間間隔 (`TimeSpan`) | |
 | `datetime2` | 日時 (`DateTime`) | |
@@ -99,7 +99,7 @@
 | `time` | `TimeSpan` 形式 | `12:34:56` |
 | `datetimeoffset` | オフセット付き日時 | `2024-01-02T03:04:05+09:00` |
 | `binary`, `varbinary`, `image`, `timestamp` | 16 進数文字列（先頭の `0x` は任意、桁数は偶数） | `0xDEADBEEF` |
-| `xml` | XML 文字列（ルート要素を `XmlElement` として設定。値行はカンマ区切りのためカンマを含められない） | `<a>1</a>` |
+| `xml` | XML 文字列（DTD は禁止。整形式であることを検証し、文字列のまま設定する。値行はカンマ区切りのためカンマを含められない） | `<a>1</a>` |
 | `variant` | 文字列のまま設定する | `abc` |
 
 ### バルクコピーとトランザクションの動作規則
