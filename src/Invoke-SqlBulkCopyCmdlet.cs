@@ -16,7 +16,6 @@ namespace PSSQLBulkCopy
   public class InvokeSqlBulkCopyCmdlet : PSCmdlet
   {
     [Parameter(
-        Mandatory = true,
         Position = 0,
         HelpMessage = "SQL Serverデータベースエンジンのインスタンス名を指定します。" +
                       "デフォルトの値はコマンドレットが実行される端末のコンピューター名になります。" +
