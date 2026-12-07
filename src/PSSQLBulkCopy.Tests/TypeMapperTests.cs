@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Shouldly;
 using Xunit;
 
 namespace PSSQLBulkCopy.Tests;
@@ -43,13 +44,13 @@ public class TypeMapperTests
   [MemberData(nameof(SupportedTypes))]
   public void GetType_サポート対象の型名を対応する_NET型へ解決する(string typeName, Type expected)
   {
-    Assert.Equal(expected, TypeMapper.GetType(typeName));
+    TypeMapper.GetType(typeName).ShouldBe(expected);
   }
 
   [Fact]
   public void GetType_サポート対象は29種類である()
   {
-    Assert.Equal(29, new List<object[]>(SupportedTypes()).Count);
+    new List<object[]>(SupportedTypes()).Count.ShouldBe(29);
   }
 
   [Theory]
@@ -58,7 +59,7 @@ public class TypeMapperTests
   [InlineData("  nvarchar  ")]
   public void GetType_前後の空白をトリムして解決する(string typeName)
   {
-    Assert.NotNull(TypeMapper.GetType(typeName));
+    TypeMapper.GetType(typeName).ShouldNotBeNull();
   }
 
   [Theory]
@@ -70,6 +71,6 @@ public class TypeMapperTests
   [InlineData("")]
   public void GetType_未対応の型名はKeyNotFoundExceptionになる(string typeName)
   {
-    Assert.Throws<KeyNotFoundException>(() => TypeMapper.GetType(typeName));
+    Should.Throw<KeyNotFoundException>(() => TypeMapper.GetType(typeName));
   }
 }

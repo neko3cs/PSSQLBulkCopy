@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Xml;
+using Shouldly;
 using Xunit;
 
 namespace PSSQLBulkCopy.Tests;
@@ -15,26 +16,26 @@ public class CsvConversionTests
   [Fact]
   public void 行数が3行未満の場合はInvalidOperationExceptionになる()
   {
-    Assert.Throws<InvalidOperationException>(() => Convert("Id,Name", "int,nvarchar"));
+    Should.Throw<InvalidOperationException>(() => Convert("Id,Name", "int,nvarchar"));
   }
 
   [Fact]
   public void カラム名行と型名行の項目数が異なる場合はInvalidOperationExceptionになる()
   {
-    Assert.Throws<InvalidOperationException>(() => Convert("Id,Name", "int", "1,Taro"));
+    Should.Throw<InvalidOperationException>(() => Convert("Id,Name", "int", "1,Taro"));
   }
 
   [Fact]
   public void カラム名行と値行の項目数が異なる場合はInvalidOperationExceptionになる()
   {
-    var exception = Assert.Throws<InvalidOperationException>(() => Convert("Id,Name", "int,nvarchar", "1"));
-    Assert.Contains("1", exception.Message);
+    var exception = Should.Throw<InvalidOperationException>(() => Convert("Id,Name", "int,nvarchar", "1"));
+    exception.Message.ShouldContain("1");
   }
 
   [Fact]
   public void 未対応の型名はKeyNotFoundExceptionになる()
   {
-    Assert.Throws<System.Collections.Generic.KeyNotFoundException>(() => Convert("Id", "udt", "1"));
+    Should.Throw<System.Collections.Generic.KeyNotFoundException>(() => Convert("Id", "udt", "1"));
   }
 
   [Fact]
@@ -42,16 +43,14 @@ public class CsvConversionTests
   {
     var table = File.ReadAllLines(Path.Combine("TestData", "Person.csv")).ToDataTableFromCsvLines();
 
-    Assert.Equal(new[] { "Id", "Name", "Age", "IsMale" }, table.Columns.Cast<DataColumn>().Select(c => c.ColumnName));
-    Assert.Equal(
-      new[] { typeof(int), typeof(string), typeof(int), typeof(bool) },
-      table.Columns.Cast<DataColumn>().Select(c => c.DataType));
-    Assert.Equal(3, table.Rows.Count);
-    Assert.Equal(1, table.Rows[0]["Id"]);
-    Assert.Equal("Taro", table.Rows[0]["Name"]);
-    Assert.Equal(true, table.Rows[0]["IsMale"]);
-    Assert.Equal(false, table.Rows[1]["IsMale"]);
-    Assert.Equal(DBNull.Value, table.Rows[2]["IsMale"]);
+    table.Columns.Cast<DataColumn>().Select(c => c.ColumnName).ShouldBe(new[] { "Id", "Name", "Age", "IsMale" });
+    table.Columns.Cast<DataColumn>().Select(c => c.DataType).ShouldBe(new[] { typeof(int), typeof(string), typeof(int), typeof(bool) });
+    table.Rows.Count.ShouldBe(3);
+    table.Rows[0]["Id"].ShouldBe(1);
+    table.Rows[0]["Name"].ShouldBe("Taro");
+    table.Rows[0]["IsMale"].ShouldBe(true);
+    table.Rows[1]["IsMale"].ShouldBe(false);
+    table.Rows[2]["IsMale"].ShouldBe(DBNull.Value);
   }
 
   [Fact]
@@ -59,9 +58,9 @@ public class CsvConversionTests
   {
     var table = Convert("A,B", "int?,int", "1,2");
 
-    Assert.True(table.Columns["A"]!.AllowDBNull);
-    Assert.False(table.Columns["B"]!.AllowDBNull);
-    Assert.Equal(typeof(int), table.Columns["A"]!.DataType);
+    table.Columns["A"]!.AllowDBNull.ShouldBeTrue();
+    table.Columns["B"]!.AllowDBNull.ShouldBeFalse();
+    table.Columns["A"]!.DataType.ShouldBe(typeof(int));
   }
 
   [Theory]
@@ -72,13 +71,13 @@ public class CsvConversionTests
   {
     var table = Convert("A", "int?", text);
 
-    Assert.Equal(DBNull.Value, table.Rows[0]["A"]);
+    table.Rows[0]["A"].ShouldBe(DBNull.Value);
   }
 
   [Fact]
   public void NULL非許容列のDBNULLは拒否される()
   {
-    Assert.Throws<NoNullAllowedException>(() => Convert("A", "int", "DBNULL"));
+    Should.Throw<NoNullAllowedException>(() => Convert("A", "int", "DBNULL"));
   }
 
   [Theory]
@@ -88,7 +87,7 @@ public class CsvConversionTests
   {
     var table = Convert("A", "bit", text);
 
-    Assert.Equal(expected, table.Rows[0]["A"]);
+    table.Rows[0]["A"].ShouldBe(expected);
   }
 
   [Fact]
@@ -96,7 +95,7 @@ public class CsvConversionTests
   {
     var table = Convert("A", " int ", "5");
 
-    Assert.Equal(5, table.Rows[0]["A"]);
+    table.Rows[0]["A"].ShouldBe(5);
   }
 
   [Fact]
@@ -104,7 +103,7 @@ public class CsvConversionTests
   {
     var table = Convert("A", "int", "1", "2", "3");
 
-    Assert.Equal(new object[] { 1, 2, 3 }, table.Rows.Cast<DataRow>().Select(r => r["A"]));
+    table.Rows.Cast<DataRow>().Select(r => r["A"]).ShouldBe(new object[] { 1, 2, 3 });
   }
 
   public static TheoryData<string, string, object> ValueConversions() => new()
@@ -139,7 +138,7 @@ public class CsvConversionTests
     {
       var table = Convert("A", sqlType, text);
 
-      Assert.Equal(expected, table.Rows[0]["A"]);
+      table.Rows[0]["A"].ShouldBe(expected);
     }
     finally
     {
@@ -152,13 +151,13 @@ public class CsvConversionTests
   {
     var table = Convert("A", "xml", "<root><child>1</child></root>");
 
-    Assert.Equal("<root><child>1</child></root>", table.Rows[0]["A"]);
+    table.Rows[0]["A"].ShouldBe("<root><child>1</child></root>");
   }
 
   [Fact]
   public void xml型の不整形な値はXmlExceptionになる()
   {
-    Assert.Throws<XmlException>(() => Convert("A", "xml", "<root>"));
+    Should.Throw<XmlException>(() => Convert("A", "xml", "<root>"));
   }
 
   [Fact]
@@ -166,18 +165,18 @@ public class CsvConversionTests
   {
     const string xxe = "<!DOCTYPE r [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><r>&x;</r>";
 
-    Assert.Throws<XmlException>(() => Convert("A", "xml", xxe));
+    Should.Throw<XmlException>(() => Convert("A", "xml", xxe));
   }
 
   [Fact]
   public void 奇数桁の16進数文字列はFormatExceptionになる()
   {
-    Assert.Throws<FormatException>(() => Convert("A", "varbinary", "0x123"));
+    Should.Throw<FormatException>(() => Convert("A", "varbinary", "0x123"));
   }
 
   [Fact]
   public void 数値として解釈できない値はFormatExceptionになる()
   {
-    Assert.Throws<FormatException>(() => Convert("A", "int", "abc"));
+    Should.Throw<FormatException>(() => Convert("A", "int", "abc"));
   }
 }

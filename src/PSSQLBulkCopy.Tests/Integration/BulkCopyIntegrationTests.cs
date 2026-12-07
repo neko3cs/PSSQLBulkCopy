@@ -4,6 +4,7 @@ using System.IO;
 using System.Management.Automation;
 using System.Text;
 using PSSQLBulkCopy.Tests.Support;
+using Shouldly;
 using Xunit;
 
 namespace PSSQLBulkCopy.Tests.Integration;
@@ -53,12 +54,12 @@ public sealed class BulkCopyIntegrationTests : IDisposable
 
     var result = Run(table, Path.Combine("TestData", "Person.csv"));
 
-    Assert.Null(result.Error);
-    Assert.Empty(result.Output);
-    Assert.Equal(3, _sql.Scalar($"SELECT COUNT(*) FROM {table}"));
-    Assert.Equal("Jiro", _sql.Scalar($"SELECT Name FROM {table} WHERE Id = 2"));
-    Assert.Equal(false, _sql.Scalar($"SELECT IsMale FROM {table} WHERE Id = 2"));
-    Assert.Null(_sql.Scalar($"SELECT IsMale FROM {table} WHERE Id = 3"));
+    result.Error.ShouldBeNull();
+    result.Output.ShouldBeEmpty();
+    _sql.Scalar($"SELECT COUNT(*) FROM {table}").ShouldBe(3);
+    _sql.Scalar($"SELECT Name FROM {table} WHERE Id = 2").ShouldBe("Jiro");
+    _sql.Scalar($"SELECT IsMale FROM {table} WHERE Id = 2").ShouldBe(false);
+    _sql.Scalar($"SELECT IsMale FROM {table} WHERE Id = 3").ShouldBeNull();
   }
 
   [Fact]
@@ -70,8 +71,8 @@ public sealed class BulkCopyIntegrationTests : IDisposable
 
     var result = Run(table, csv);
 
-    Assert.NotNull(result.Error);
-    Assert.Equal(0, _sql.Scalar($"SELECT COUNT(*) FROM {table}"));
+    result.Error.ShouldNotBeNull();
+    _sql.Scalar($"SELECT COUNT(*) FROM {table}").ShouldBe(0);
   }
 
   [Fact]
@@ -80,11 +81,11 @@ public sealed class BulkCopyIntegrationTests : IDisposable
     var table = SqlServerFixture.NewTableName();
     _sql.Execute($"CREATE TABLE {table} (Id int NOT NULL PRIMARY KEY, Name nvarchar(50) NOT NULL)");
 
-    Assert.NotNull(Run(table, WriteCsv("Id,Name", "int,nvarchar", "1,A", "1,B")).Error);
+    Run(table, WriteCsv("Id,Name", "int,nvarchar", "1,A", "1,B")).Error.ShouldNotBeNull();
     var retry = Run(table, WriteCsv("Id,Name", "int,nvarchar", "1,A", "2,B"));
 
-    Assert.Null(retry.Error);
-    Assert.Equal(2, _sql.Scalar($"SELECT COUNT(*) FROM {table}"));
+    retry.Error.ShouldBeNull();
+    _sql.Scalar($"SELECT COUNT(*) FROM {table}").ShouldBe(2);
   }
 
   [Fact]
@@ -95,8 +96,8 @@ public sealed class BulkCopyIntegrationTests : IDisposable
 
     var result = Run(table, WriteCsv("Id,Name", "int,nvarchar", "1,山田太郎"));
 
-    Assert.Null(result.Error);
-    Assert.Equal("山田太郎", _sql.Scalar($"SELECT Name FROM {table}"));
+    result.Error.ShouldBeNull();
+    _sql.Scalar($"SELECT Name FROM {table}").ShouldBe("山田太郎");
   }
 
   [Theory]
@@ -109,8 +110,8 @@ public sealed class BulkCopyIntegrationTests : IDisposable
 
     var result = Run(table, WriteCsv("Id", "int", "1"), timeout);
 
-    Assert.Null(result.Error);
-    Assert.Equal(1, _sql.Scalar($"SELECT COUNT(*) FROM {table}"));
+    result.Error.ShouldBeNull();
+    _sql.Scalar($"SELECT COUNT(*) FROM {table}").ShouldBe(1);
   }
 
   [Fact]
@@ -130,9 +131,9 @@ public sealed class BulkCopyIntegrationTests : IDisposable
 
     var result = CmdletHost.Invoke(parameters);
 
-    Assert.NotNull(result.Error);
-    Assert.DoesNotContain("wrong-Password-1", result.Error!.ToString());
-    Assert.Equal(0, _sql.Scalar($"SELECT COUNT(*) FROM {table}"));
+    result.Error.ShouldNotBeNull();
+    result.Error!.ToString().ShouldNotContain("wrong-Password-1");
+    _sql.Scalar($"SELECT COUNT(*) FROM {table}").ShouldBe(0);
   }
 
   // datetimeoffset は同一時点が UTC に正規化されて登録される（オフセット自体は保持されない）。
@@ -173,14 +174,14 @@ public sealed class BulkCopyIntegrationTests : IDisposable
 
     var result = Run(table, WriteCsv("C", csvType, value));
 
-    Assert.Null(result.Error);
-    Assert.Equal(expected, _sql.Scalar($"SELECT {string.Format(selectFormat, "C")} FROM {table}"));
+    result.Error.ShouldBeNull();
+    _sql.Scalar($"SELECT {string.Format(selectFormat, "C")} FROM {table}").ShouldBe(expected);
   }
 
   [Fact]
   public void timestamp型の列を含むテーブルは対象外である()
   {
     // timestamp(rowversion) は自動採番列でありバルクコピーで値を書き込めないため、型マッピングのみをサポートする。
-    Assert.Equal(typeof(byte[]), TypeMapper.GetType("timestamp"));
+    TypeMapper.GetType("timestamp").ShouldBe(typeof(byte[]));
   }
 }
