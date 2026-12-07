@@ -54,6 +54,7 @@ namespace PSSQLBulkCopy
         HelpMessage = "このコマンドレットがデータベースエンジンのインスタンスに正常に接続できない場合にタイムアウトする秒数を指定します。" +
                       "タイムアウト値は 0 ~ 65534 の整数値でなければなりません。" +
                       "0 を指定すると接続試行はタイムアウトしません。")]
+    [ValidateRange(0, 65534)]
     public int ConnectionTimeout { get; set; } = 15;
 
     private string _connectionString;
