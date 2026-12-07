@@ -77,6 +77,7 @@ namespace PSSQLBulkCopy
 
     protected override void ProcessRecord()
     {
+      using (var dataTable = _csvLines.ToDataTableFromCsvLines())
       using (var connection = new SqlConnection(_connectionString))
       {
         connection.Open();
@@ -85,7 +86,7 @@ namespace PSSQLBulkCopy
           using (var bulkCopy = new SqlBulkCopy(connection, SqlBulkCopyOptions.Default, transaction))
           {
             bulkCopy.DestinationTableName = TableName;
-            bulkCopy.WriteToServer(_csvLines.ToDataTableFromCsvLines());
+            bulkCopy.WriteToServer(dataTable);
           }
           transaction.Commit();
         }
