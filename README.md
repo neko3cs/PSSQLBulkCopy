@@ -94,8 +94,15 @@ int,nvarchar,int,bit?
 |datetimeoffset   |DateTimeOffset |
 
 - udtとstructuredはSQL Serverの特殊な型のため、未対応です
-- byte[], Guid, object, XmlElement, DateTimeOffsetに関しては動作未確認です
-  - TODO: いずれテストする
+- 値行のCSV表記形式は以下のとおりです
+  - `uniqueidentifier`: GUID文字列（例: `123e4567-e89b-12d3-a456-426614174000`）
+  - `time`: `TimeSpan`形式（例: `12:34:56`）
+  - `datetimeoffset`: オフセット付き日時（例: `2024-01-02T03:04:05+09:00`）
+  - `binary` / `varbinary` / `image` / `timestamp`: 16進数文字列。先頭の`0x`は任意（例: `0xDEADBEEF`）
+  - `xml`: XML文字列（カンマを含められないため注意）
+  - `variant`: 文字列としてそのまま扱います
+- byte[], object, XmlElementのSQL Serverへの実機バルクコピーは動作未確認です
+  - TODO: 自動テスト基盤の整備（Issue #9）で検証する
 
 ## 参考文献
 
