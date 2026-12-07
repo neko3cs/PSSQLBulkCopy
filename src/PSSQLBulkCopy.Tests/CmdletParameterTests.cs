@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Management.Automation;
 using PSSQLBulkCopy.Tests.Support;
+using Shouldly;
 using Xunit;
 
 namespace PSSQLBulkCopy.Tests;
@@ -44,13 +45,13 @@ public sealed class CmdletParameterTests : IDisposable
   [Fact]
   public void ServerInstanceの既定値は実行端末のコンピューター名である()
   {
-    Assert.Equal(Environment.MachineName, new InvokeSqlBulkCopyCmdlet().ServerInstance);
+    new InvokeSqlBulkCopyCmdlet().ServerInstance.ShouldBe(Environment.MachineName);
   }
 
   [Fact]
   public void ConnectionTimeoutの既定値は15秒である()
   {
-    Assert.Equal(15, new InvokeSqlBulkCopyCmdlet().ConnectionTimeout);
+    new InvokeSqlBulkCopyCmdlet().ConnectionTimeout.ShouldBe(15);
   }
 
   [Theory]
@@ -60,7 +61,7 @@ public sealed class CmdletParameterTests : IDisposable
   {
     var result = CmdletHost.Invoke(Parameters(WriteCsv("A", "int", "1"), timeout));
 
-    Assert.NotNull(CmdletHost.Find<ParameterBindingException>(result.Error));
+    CmdletHost.Find<ParameterBindingException>(result.Error).ShouldNotBeNull();
   }
 
   [Theory]
@@ -71,8 +72,8 @@ public sealed class CmdletParameterTests : IDisposable
     // 不正な CSV を渡し、検証通過後に CSV 変換エラーで止まること（接続しないこと）を確かめる
     var result = CmdletHost.Invoke(Parameters(WriteCsv("A", "int"), timeout));
 
-    Assert.Null(CmdletHost.Find<ParameterBindingException>(result.Error));
-    Assert.NotNull(CmdletHost.Find<InvalidOperationException>(result.Error));
+    CmdletHost.Find<ParameterBindingException>(result.Error).ShouldBeNull();
+    CmdletHost.Find<InvalidOperationException>(result.Error).ShouldNotBeNull();
   }
 
   [Theory]
@@ -88,7 +89,7 @@ public sealed class CmdletParameterTests : IDisposable
 
     var result = CmdletHost.Invoke(parameters);
 
-    Assert.NotNull(result.Error);
+    result.Error.ShouldNotBeNull();
   }
 
   [Fact]
@@ -96,7 +97,7 @@ public sealed class CmdletParameterTests : IDisposable
   {
     var result = CmdletHost.Invoke(Parameters(WriteCsv("A", "int")));
 
-    Assert.NotNull(CmdletHost.Find<InvalidOperationException>(result.Error));
+    CmdletHost.Find<InvalidOperationException>(result.Error).ShouldNotBeNull();
   }
 
   [Fact]
@@ -104,7 +105,7 @@ public sealed class CmdletParameterTests : IDisposable
   {
     var result = CmdletHost.Invoke(Parameters(WriteCsv("A", "udt", "1")));
 
-    Assert.NotNull(CmdletHost.Find<KeyNotFoundException>(result.Error));
+    CmdletHost.Find<KeyNotFoundException>(result.Error).ShouldNotBeNull();
   }
 
   [Fact]
@@ -112,7 +113,7 @@ public sealed class CmdletParameterTests : IDisposable
   {
     var result = CmdletHost.Invoke(Parameters(WriteCsv("A", "int", "abc")));
 
-    Assert.NotNull(CmdletHost.Find<FormatException>(result.Error));
+    CmdletHost.Find<FormatException>(result.Error).ShouldNotBeNull();
   }
 
   [Fact]
@@ -120,6 +121,6 @@ public sealed class CmdletParameterTests : IDisposable
   {
     var result = CmdletHost.Invoke(Parameters(Path.Combine(_directory, "missing.csv")));
 
-    Assert.NotNull(CmdletHost.Find<FileNotFoundException>(result.Error));
+    CmdletHost.Find<FileNotFoundException>(result.Error).ShouldNotBeNull();
   }
 }
