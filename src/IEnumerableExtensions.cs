@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Xml;
 
 namespace PSSQLBulkCopy
 {
@@ -48,7 +51,7 @@ namespace PSSQLBulkCopy
           }
           else
           {
-            value = Convert.ChangeType(columns[i], TypeMapper.GetType(types[i].GetNullableUnderlyingTypeString()));
+            value = ConvertValue(columns[i], TypeMapper.GetType(types[i].GetNullableUnderlyingTypeString()));
           }
 
           row[columnNames[i]] = value ?? DBNull.Value;
@@ -57,6 +60,47 @@ namespace PSSQLBulkCopy
       }
 
       return table;
+    }
+
+    // IConvertible を実装しない型は Convert.ChangeType で変換できないため個別に処理する
+    private static object ConvertValue(string text, Type targetType)
+    {
+      if (targetType == typeof(Guid))
+        return Guid.Parse(text.Trim());
+      if (targetType == typeof(TimeSpan))
+        return TimeSpan.Parse(text.Trim(), CultureInfo.InvariantCulture);
+      if (targetType == typeof(DateTimeOffset))
+        return DateTimeOffset.Parse(text.Trim(), CultureInfo.InvariantCulture);
+      if (targetType == typeof(byte[]))
+        return ParseHex(text);
+      if (targetType == typeof(XmlElement))
+      {
+        // XXE対策: DTDを禁止し、外部リソースを解決しない
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+        var document = new XmlDocument { XmlResolver = null };
+        using (var reader = XmlReader.Create(new StringReader(text), settings))
+          document.Load(reader);
+        return document.DocumentElement;
+      }
+      if (targetType == typeof(object))
+        return text;
+
+      return Convert.ChangeType(text, targetType);
+    }
+
+    // 16進数文字列（先頭の "0x" は任意）をバイト配列へ変換する
+    private static byte[] ParseHex(string text)
+    {
+      var hex = text.Trim();
+      if (hex.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        hex = hex.Substring(2);
+      if (hex.Length % 2 != 0)
+        throw new FormatException($"16進数文字列の桁数が奇数です。: {text}");
+
+      var bytes = new byte[hex.Length / 2];
+      for (var i = 0; i < bytes.Length; i++)
+        bytes[i] = byte.Parse(hex.Substring(i * 2, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+      return bytes;
     }
 
     private static bool IsNullable(this string self) =>
