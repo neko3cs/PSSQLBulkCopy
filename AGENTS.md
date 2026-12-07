@@ -21,19 +21,30 @@ dotnet-tools.json               Stryker.NET, ReportGenerator
 - `IEnumerableExtensions.cs` (CSV conversion) and `TypeMapper.cs` must stay free of PowerShell, SQL and file I/O. The cmdlet is the only layer that touches them. Stryker mutates exactly these two files.
 - The CSV is converted to a `DataTable` **before** the DB connection is opened, so CSV errors never reach the network.
 
-## Commands (run from repo root)
+## Commands
 
-```bash
-dotnet format src/PSSQLBulkCopy.slnx --verify-no-changes
-dotnet build src/PSSQLBulkCopy.slnx -c Release -warnaserror
-dotnet test src/PSSQLBulkCopy.slnx --filter "Category!=Integration"   # unit
-dotnet test src/PSSQLBulkCopy.slnx --filter "Category=Integration"    # needs Docker
-dotnet publish src/PSSQLBulkCopy/PSSQLBulkCopy.csproj -c Release -o artifacts/PSSQLBulkCopy
-pwsh -c "Invoke-Pester -Path src/PSSQLBulkCopy.Tests/Scenarios"       # needs Docker + published module
-dotnet tool restore && (cd src/PSSQLBulkCopy.Tests && dotnet stryker --config-file stryker-config.json)
-```
+Always run commands through the `Makefile` (repo root); do not retype the underlying `dotnet`/`pwsh` commands.
+The Makefile is for local development only; CI (`.github/workflows/quality.yml`) does not use it.
+Run `make help` for the full list.
 
-CI thresholds: line coverage >= 80%, branch >= 70% (unit + integration combined), mutation score >= 80%, no Critical/High vulnerable packages.
+| Target | Purpose |
+| --- | --- |
+| `make setup` | Restore dotnet tools, install Pester and PSScriptAnalyzer (first run) |
+| `make format` / `make format-check` | Apply / verify `dotnet format` |
+| `make build` | Release build with warnings as errors |
+| `make test-unit` | Unit tests (no Docker) |
+| `make test-integration` | Integration tests (needs Docker) |
+| `make coverage-check` | Merged coverage thresholds (after the two test targets) |
+| `make test-module` | Pester module tests only (no Docker) |
+| `make test-scenario` | All Pester tests (needs Docker) |
+| `make lint-module` | `Test-ModuleManifest` + PSScriptAnalyzer |
+| `make mutation` | Stryker.NET |
+| `make audit` | Vulnerable dependency audit |
+| `make quality` | Every gate in order (needs Docker) |
+
+Add new commands as Makefile targets (with a `## description` so `make help` lists them); do not add helper scripts.
+
+Gate thresholds: line coverage >= 80%, branch >= 70% (unit + integration combined), mutation score >= 80%, no Critical/High vulnerable packages.
 Integration and scenario tests start a real SQL Server 2022 container (never mock SQL Server). Credentials and ports are generated at startup.
 Pester and PSScriptAnalyzer are not preinstalled: `Install-Module Pester -MinimumVersion 5.0`, `Install-Module PSScriptAnalyzer`.
 
