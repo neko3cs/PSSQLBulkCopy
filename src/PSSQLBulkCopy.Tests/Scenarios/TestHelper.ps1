@@ -45,6 +45,27 @@ function Start-TestSqlServer {
     docker rm -f $id | Out-Null
     throw 'SQL Server コンテナが起動完了しませんでした。'
   }
+
+  # コンテナ内の sqlcmd が通っても、ホストのポート経由の初回接続が一時的に失敗することがある。
+  # 実際の経路（モジュール経由）で登録できるまで待ってから返す。
+  $table = 'T_Probe'
+  Invoke-TestSql -Server $server -Query "CREATE TABLE $table (Id int NOT NULL)"
+  $probeCsv = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N') + '.csv')
+  Set-Content -Path $probeCsv -Value @('Id', 'int', '1')
+  $reachable = $false
+  foreach ($attempt in 1..30) {
+    try {
+      Invoke-SqlBulkCopy -ServerInstance $server.ServerInstance -Database master -Username sa -Password $password -TableName $table -CsvFilePath $probeCsv -ErrorAction Stop
+      $reachable = $true
+      break
+    }
+    catch { Start-Sleep -Seconds 2 }
+  }
+  Remove-Item $probeCsv -ErrorAction SilentlyContinue
+  if (-not $reachable) {
+    docker rm -f $id | Out-Null
+    throw 'ホストのポート経由で SQL Server に接続できませんでした。'
+  }
   $server
 }
 
