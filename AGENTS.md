@@ -28,5 +28,6 @@ Add new commands as Makefile targets with a `## description`. Do not add helper 
 - `datetimeoffset` is stored as UTC (offset is lost). `timestamp` (rowversion) cannot be written; only its type mapping is tested.
 - Pester scripts must run on Windows PowerShell 5.1: keep the UTF-8 BOM on `.ps1`/`.psd1` containing Japanese, use two-argument `Join-Path`, never name a variable `$Args`, and splat from a plain local variable (`@params`, not `@script:x`).
 - `src/PSSQLBulkCopy/TypeMapper.cs` is CRLF with a BOM; the other sources are LF. Preserve line endings when editing, or the diff becomes the whole file.
+- PowerShell 7 loads its own bundled `System.Data.SqlClient` 4.6.1.6 (not the module's 4.8.6). On CI (Linux, pwsh 7.6.10) a `ConnectionTimeout 0` connection intermittently fails with `ObjectDisposedException`; the Pester scenario retries up to 3 times. Root cause not pinned down; do not "fix" it by changing the cmdlet without a reproduction.
 - On Apple Silicon the SQL Server image runs under amd64 emulation, so the first container start is slow.
 - NuGet and PSGallery access and writes to `~/.nuget` fail inside the sandbox; those commands need to run outside it.

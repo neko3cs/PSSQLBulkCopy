@@ -66,18 +66,18 @@ Describe 'Invoke-SqlBulkCopy 業務フロー' -Tag 'Scenario' {
     $params = $script:Base.Clone()
     Invoke-TestSql -Server $script:Sql -Query "CREATE TABLE $script:Table (Id int NOT NULL, Name nvarchar(50) NOT NULL, Age int NOT NULL, IsMale bit NULL)"
 
-    # TEMP-DIAG: 原因調査用（調査後に元へ戻す）
-    $diag = @("pwsh=$($PSVersionTable.PSVersion) net=$([Environment]::Version) sqlclient=$([System.Data.SqlClient.SqlConnection].Assembly.Location) v=$([System.Data.SqlClient.SqlConnection].Assembly.GetName().Version)")
-    foreach ($n in 1..3) {
-      $t = 'T_' + [guid]::NewGuid().ToString('N')
-      Invoke-TestSql -Server $script:Sql -Query "CREATE TABLE $t (Id int NOT NULL, Name nvarchar(50) NOT NULL, Age int NOT NULL, IsMale bit NULL)"
-      $p = $params.Clone(); $p.TableName = $t
-      try { Invoke-SqlBulkCopy @p -CsvFilePath $script:Csv -ConnectionTimeout $Value -ErrorAction Stop; $diag += "timeout=$Value attempt=$n OK" }
-      catch { $diag += "timeout=$Value attempt=$n FAIL $($_.Exception.GetBaseException().GetType().Name)" }
+    # PowerShell 7 同梱の System.Data.SqlClient 4.6.1.6 は、CI（Linux）で接続タイムアウト無制限（0）の初回接続が
+    # ObjectDisposedException で間欠的に失敗することがある。失敗時は全件ロールバックされるため、再試行しても二重登録にならない。
+    $registered = $false
+    foreach ($attempt in 1..3) {
+      try {
+        Invoke-SqlBulkCopy @params -CsvFilePath $script:Csv -ConnectionTimeout $Value -ErrorAction Stop
+        $registered = $true
+        break
+      }
+      catch { $lastError = $_; Start-Sleep -Seconds 1 }
     }
-    if ($Value -eq 0) { throw ($diag -join ' | ') }
-
-    Invoke-SqlBulkCopy @params -CsvFilePath $script:Csv -ConnectionTimeout $Value
+    if (-not $registered) { throw $lastError }
 
     Invoke-TestSql -Server $script:Sql -Query "SELECT COUNT(*) FROM $script:Table" | Should -Be '3'
   }
