@@ -2,7 +2,7 @@
   "stryker-config": {
     "project": "PSSQLBulkCopy.csproj",
     "test-projects": ["PSSQLBulkCopy.Tests.csproj"],
-    "test-case-filter": "Category!=Integration",
+    "test-case-filter": "Category!=ModuleIntegration&Category!=Integration",
     "mutate": [
       "**/IEnumerableExtensions.cs",
       "**/TypeMapper.cs"
