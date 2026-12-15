@@ -43,7 +43,7 @@ flowchart TB
 | CSV 変換層 | .NET 標準ライブラリ（`System.Data` 含む）、型マッピング層 | PowerShell ランタイム、ファイルシステム、SQL クライアント |
 | 型マッピング層 | .NET 標準ライブラリ | PowerShell ランタイム、ファイルシステム、SQL クライアント、CSV 変換層 |
 
-- 現状は単一アセンブリ（`PSSQLBulkCopy`）内に3層を配置しているため、依存方向（CSV 変換層・型マッピング層が `System.Management.Automation` や `System.Data.SqlClient` や `System.IO` を参照しないこと）は PR レビューおよび静的解析で照合する。
+- 現状は単一アセンブリ（`PSSQLBulkCopy`）内に3層を配置しているため、依存方向（CSV 変換層・型マッピング層が `System.Management.Automation`、`System.Data.SqlClient`、および `System.IO` のファイルシステム I/O API（`File`、`Directory`、`FileStream`、`StreamReader`、`StreamWriter`、`Path` 等）を参照しないこと）は PR レビューおよび静的解析で照合する。なお、`System.IO.StringReader` のような外部リソースへアクセスしないインメモリ型は、CSV 変換層での XML 整形式検証等の用途に限り許容する。
 - CSV 変換層と型マッピング層が PowerShell や SQL Server に依存しない設計とすることで、外部環境なしで単体テストを実行できる構造を維持する。
 
 ### 常に守る不変条件
