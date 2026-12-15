@@ -14,11 +14,12 @@ PESTER   := src/PSSQLBulkCopy.Tests/Scenarios
 COVERAGE := "--collect:XPlat Code Coverage"
 
 .DEFAULT_GOAL := help
-.PHONY: help setup format format-check build test-unit test-integration coverage-check \
-        publish lint-module test-module test-scenario mutation audit quality clean
+.PHONY: help setup format format-check build publish lint-module \
+        test-unit test-module-integration test-integration coverage-check \
+        test-module test-scenario mutation audit quality clean
 
 help: ## List targets
-	@Select-String -Path $(MAKEFILE_LIST) -Pattern '^([a-zA-Z_-]+):.*## (.*)$$' | ForEach-Object { '  {0,-18} {1}' -f $$_.Matches[0].Groups[1].Value, $$_.Matches[0].Groups[2].Value }
+	@Select-String -Path $(MAKEFILE_LIST) -Pattern '^([a-zA-Z_-]+):.*## (.*)$$' | ForEach-Object { '  {0,-24} {1}' -f $$_.Matches[0].Groups[1].Value, $$_.Matches[0].Groups[2].Value }
 
 setup: ## Restore dotnet tools and install Pester / PSScriptAnalyzer
 	dotnet tool restore
@@ -33,37 +34,40 @@ format-check: ## Gate 1: formatting
 build: ## Gate 2: Release build, warnings as errors
 	dotnet build $(SOLUTION) --configuration Release -warnaserror
 
-test-unit: build ## Gate 3: unit tests (no Docker)
-	dotnet test $(SOLUTION) --configuration Release --no-build --filter "Category!=Integration" $(COVERAGE) --results-directory coverage/unit
-
-test-integration: build ## Gate 4: integration tests (needs Docker)
-	dotnet test $(SOLUTION) --configuration Release --no-build --filter "Category=Integration" $(COVERAGE) --results-directory coverage/integration
-
-coverage-check: ## Gate 3/4: merged coverage thresholds (run after test-unit and test-integration)
-	dotnet tool restore
-	dotnet tool run reportgenerator "-reports:coverage/**/coverage.cobertura.xml" "-targetdir:coverage/merged" "-reporttypes:Cobertura;TextSummary"
-	[xml]$$x = Get-Content coverage/merged/Cobertura.xml; $$l = [double]$$x.DocumentElement.GetAttribute("line-rate") * 100; $$b = [double]$$x.DocumentElement.GetAttribute("branch-rate") * 100; "line: $$l% (min 80%) / branch: $$b% (min 70%)"; if ($$l -lt 80 -or $$b -lt 70) { exit 1 }
-
-publish: ## Publish the module to artifacts/PSSQLBulkCopy
+publish: ## Gate 2: publish the module to artifacts/PSSQLBulkCopy
 	dotnet publish $(PROJECT) --configuration Release --output $(MODULE)
 
 lint-module: publish ## Gate 2: Test-ModuleManifest and PSScriptAnalyzer
 	$$ErrorActionPreference = "Stop"; Test-ModuleManifest -Path $(MODULE)/PSSQLBulkCopy.psd1 | Out-Null; $$r = @("src/PSSQLBulkCopy/PSSQLBulkCopy.psd1", "src/PSSQLBulkCopy.Tests/Scenarios") | ForEach-Object { Invoke-ScriptAnalyzer -Path $$_ -Recurse -Severity Error,Warning }; $$r | Format-Table RuleName,Severity,ScriptName,Line; if ($$r) { exit 1 }
 
+test-unit: build ## Gate 3: unit tests (no Docker)
+	dotnet test $(SOLUTION) --configuration Release --no-build --filter "Category!=ModuleIntegration&Category!=Integration" $(COVERAGE) --results-directory coverage/unit
+
+test-module-integration: build ## Gate 4: module integration tests (no Docker)
+	dotnet test $(SOLUTION) --configuration Release --no-build --filter "Category=ModuleIntegration" $(COVERAGE) --results-directory coverage/module-integration
+
+test-integration: build ## Gate 5: software integration tests (needs Docker)
+	dotnet test $(SOLUTION) --configuration Release --no-build --filter "Category=Integration" $(COVERAGE) --results-directory coverage/integration
+
+coverage-check: ## Gate 3-5: merged coverage thresholds (run after unit, module integration, and software integration tests)
+	dotnet tool restore
+	dotnet tool run reportgenerator "-reports:coverage/**/coverage.cobertura.xml" "-targetdir:coverage/merged" "-reporttypes:Cobertura;TextSummary"
+	[xml]$$x = Get-Content coverage/merged/Cobertura.xml; $$l = [double]$$x.DocumentElement.GetAttribute("line-rate") * 100; $$b = [double]$$x.DocumentElement.GetAttribute("branch-rate") * 100; "line: $$l% (min 80%) / branch: $$b% (min 70%)"; if ($$l -lt 80 -or $$b -lt 70) { exit 1 }
+
 test-module: publish ## Pester module tests only (no Docker)
 	Invoke-Pester -Path $(PESTER)/Module.Tests.ps1 -Output Detailed -CI
 
-test-scenario: publish ## Gate 5: all Pester tests (needs Docker)
+test-scenario: publish ## Gate 6: system tests via Pester (needs Docker)
 	Invoke-Pester -Path $(PESTER) -Output Detailed -CI
 
-mutation: ## Gate 6: Stryker.NET mutation testing
+mutation: ## Gate 7: Stryker.NET mutation testing
 	dotnet tool restore
 	Set-Location src/PSSQLBulkCopy.Tests; dotnet tool run dotnet-stryker --config-file stryker-config.json
 
-audit: ## Gate 7: vulnerable dependency audit
+audit: ## Gate 8: vulnerable dependency audit
 	@$$report = dotnet list $(SOLUTION) package --vulnerable --include-transitive 2>&1 | Out-String; Write-Host $$report; if ($$report -match '(?m)^\s*>.*(Critical|High)') { [Console]::Error.WriteLine("Critical/High vulnerabilities detected."); exit 1 }
 
-quality: clean format-check build test-unit test-integration coverage-check lint-module test-scenario mutation audit ## All gates (needs Docker)
+quality: clean format-check build lint-module test-unit test-module-integration test-integration coverage-check test-scenario mutation audit ## All gates 1-8 (needs Docker)
 
 clean: ## Remove coverage and published artifacts
 	Remove-Item -Recurse -Force -ErrorAction Ignore coverage, artifacts; exit 0

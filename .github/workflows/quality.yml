@@ -14,7 +14,7 @@ env:
   SOLUTION: src/PSSQLBulkCopy.slnx
 
 jobs:
-  # docs/tests.md の品質ゲート 1〜7（Linux ランナー。SQL Server on Linux コンテナを使用）
+  # docs/tests.md の品質ゲート 1〜8（Linux ランナー。SQL Server on Linux コンテナを使用）
   quality-gate:
     runs-on: ubuntu-latest
     steps:
@@ -33,30 +33,7 @@ jobs:
       - name: 2. Lint（Release ビルド・警告をエラー扱い）
         run: dotnet build $SOLUTION --configuration Release -warnaserror
 
-      - name: 3. ユニットテスト
-        run: >
-          dotnet test $SOLUTION --configuration Release --no-build
-          --filter "Category!=Integration"
-          --collect:"XPlat Code Coverage" --results-directory coverage/unit
-
-      - name: 4. インテグレーションテスト（Testcontainers）
-        run: >
-          dotnet test $SOLUTION --configuration Release --no-build
-          --filter "Category=Integration"
-          --collect:"XPlat Code Coverage" --results-directory coverage/integration
-
-      - name: カバレッジ基準（ライン 80% 以上・ブランチ 70% 以上）
-        shell: pwsh
-        run: |
-          dotnet tool run reportgenerator -reports:"coverage/**/coverage.cobertura.xml" -targetdir:coverage/merged -reporttypes:"Cobertura;TextSummary"
-          Get-Content coverage/merged/Summary.txt
-          [xml]$xml = Get-Content coverage/merged/Cobertura.xml
-          $line = [double]$xml.DocumentElement.GetAttribute('line-rate') * 100
-          $branch = [double]$xml.DocumentElement.GetAttribute('branch-rate') * 100
-          "line: $line% / branch: $branch%"
-          if ($line -lt 80 -or $branch -lt 70) { throw "カバレッジ基準を満たしていません。" }
-
-      - name: モジュールのビルド
+      - name: 2. Lint（モジュールの公開ビルド）
         run: dotnet publish src/PSSQLBulkCopy/PSSQLBulkCopy.csproj --configuration Release --output artifacts/PSSQLBulkCopy
 
       - name: 2. Lint（Test-ModuleManifest / PSScriptAnalyzer）
@@ -69,17 +46,46 @@ jobs:
           $results | Format-Table RuleName, Severity, ScriptName, Line
           if ($results) { throw "PSScriptAnalyzer の指摘があります。" }
 
-      - name: 5. シナリオテスト（Pester / PowerShell 7+）
+      - name: 3. 単体テスト
+        run: >
+          dotnet test $SOLUTION --configuration Release --no-build
+          --filter "Category!=ModuleIntegration&Category!=Integration"
+          --collect:"XPlat Code Coverage" --results-directory coverage/unit
+
+      - name: 4. モジュール間結合テスト
+        run: >
+          dotnet test $SOLUTION --configuration Release --no-build
+          --filter "Category=ModuleIntegration"
+          --collect:"XPlat Code Coverage" --results-directory coverage/module-integration
+
+      - name: 5. ソフトウェア間結合テスト（Testcontainers）
+        run: >
+          dotnet test $SOLUTION --configuration Release --no-build
+          --filter "Category=Integration"
+          --collect:"XPlat Code Coverage" --results-directory coverage/integration
+
+      - name: カバレッジ基準（ゲート 3〜5 合算・ライン 80% 以上・ブランチ 70% 以上）
+        shell: pwsh
+        run: |
+          dotnet tool run reportgenerator -reports:"coverage/**/coverage.cobertura.xml" -targetdir:coverage/merged -reporttypes:"Cobertura;TextSummary"
+          Get-Content coverage/merged/Summary.txt
+          [xml]$xml = Get-Content coverage/merged/Cobertura.xml
+          $line = [double]$xml.DocumentElement.GetAttribute('line-rate') * 100
+          $branch = [double]$xml.DocumentElement.GetAttribute('branch-rate') * 100
+          "line: $line% / branch: $branch%"
+          if ($line -lt 80 -or $branch -lt 70) { throw "カバレッジ基準を満たしていません。" }
+
+      - name: 6. システムテスト（Pester / PowerShell 7+）
         shell: pwsh
         run: |
           Install-Module Pester -MinimumVersion 5.0 -Force -SkipPublisherCheck -Scope CurrentUser
           Invoke-Pester -Path src/PSSQLBulkCopy.Tests/Scenarios -Output Detailed -CI
 
-      - name: 6. ミューテーションテスト（Stryker.NET）
+      - name: 7. ミューテーションテスト（Stryker.NET）
         working-directory: src/PSSQLBulkCopy.Tests
         run: dotnet tool run dotnet-stryker --config-file stryker-config.json
 
-      - name: 7. セキュリティ検証（依存ライブラリの脆弱性監査）
+      - name: 8. セキュリティ検証（依存ライブラリの脆弱性監査）
         run: |
           dotnet list $SOLUTION package --vulnerable --include-transitive | tee vulnerable.txt
           if grep -Eq '^\s*>.*\b(Critical|High)\b' vulnerable.txt; then

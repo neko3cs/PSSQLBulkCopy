@@ -12,6 +12,7 @@ namespace PSSQLBulkCopy.Tests;
 /// <summary>
 /// DB へ接続せずに確認できる Invoke-SqlBulkCopy のパラメーター挙動と、接続前の CSV 検証。
 /// </summary>
+[Trait("Category", "ModuleIntegration")]
 public sealed class CmdletParameterTests : IDisposable
 {
   private readonly string _directory = Directory.CreateTempSubdirectory().FullName;
