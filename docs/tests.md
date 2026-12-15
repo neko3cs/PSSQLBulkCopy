@@ -49,18 +49,27 @@
 
 ## 品質ゲートと基準
 
-すべての変更は、以下の8種類の検証をこの順で検討・適用する。
+すべての変更は、以下の8種類の検証をこの順で検討・適用する。CI ワークフロー（`.github/workflows/quality.yml`）およびローカル実行用 `Makefile`（`quality` ターゲット）のいずれも、この順序（1 → 2 → 3 → 4 → 5 → 6 → 7 → 8）で実行する。
 
 | 順 | 検証の種類 | 採否 | ツール・コマンド | 指標と閾値・基準 | 正本の場所 |
 | :---: | :--- | :---: | :--- | :--- | :--- |
-| 1 | フォーマット | 採用 | `dotnet format src/PSSQLBulkCopy.slnx --verify-no-changes` | フォーマット違反 0 件 | `.editorconfig` / CI ワークフロー |
-| 2 | Lint（型チェック・ビルドを含む） | 採用 | `dotnet build src/PSSQLBulkCopy.slnx --configuration Release -warnaserror` および `Test-ModuleManifest` / `PSScriptAnalyzer` | コンパイルエラー 0 件、警告 0 件、マニフェスト検証エラー 0 件、ScriptAnalyzer の Error / Warning 0 件 | `src/PSSQLBulkCopy/PSSQLBulkCopy.csproj` / CI ワークフロー |
-| 3 | 単体テスト | 採用 | xUnit（`dotnet test`、CSV 変換層・型マッピング層） | 全テスト合格。単体テスト・モジュール間結合テスト・ソフトウェア間結合テスト合算でラインカバレッジ 80% 以上・ブランチカバレッジ 70% 以上（除外: 自動生成コード） | テストプロジェクト（`src/PSSQLBulkCopy.Tests/`）・CI ワークフロー |
-| 4 | モジュール間結合テスト | 採用 | xUnit + `CmdletHost`（`dotnet test`、コマンドレット層＋CSV 変換層＋型マッピング層の DB 非接続結合） | 全テスト合格。カバレッジは単体テスト・ソフトウェア間結合テストと合算で上記基準を満たすこと | テストプロジェクト（`src/PSSQLBulkCopy.Tests/`）・CI ワークフロー |
-| 5 | ソフトウェア間結合テスト | 採用 | xUnit + Testcontainers（`dotnet test --filter Category=Integration`） | 全テスト合格。カバレッジは単体テスト・モジュール間結合テストと合算で上記基準を満たすこと | テストプロジェクト（`src/PSSQLBulkCopy.Tests/`）・CI ワークフロー |
-| 6 | システムテスト | 採用 | `Invoke-Pester`（Pester、`Module.Tests.ps1` および `Scenario.Tests.ps1`） | 全シナリオ合格（カバレッジ測定対象外） | Pester テストスクリプト（`src/PSSQLBulkCopy.Tests/Scenarios/`）・CI ワークフロー |
-| 7 | ミューテーションテスト | 採用 | `dotnet stryker`（Stryker.NET） | CSV 変換層・型マッピング層を対象にミューテーションスコア 80% 以上 | Stryker 設定ファイル（`src/PSSQLBulkCopy.Tests/stryker-config.json`）・CI ワークフロー |
-| 8 | セキュリティ検証（静的解析・依存ライブラリの脆弱性監査・Sanitizer） | 一部採用 | 依存脆弱性監査: `dotnet list src/PSSQLBulkCopy.slnx package --vulnerable --include-transitive`<br/>静的解析: .NET セキュリティアナライザー（CA2100/CA3000 番台） | 重大度 Critical / High の未対応脆弱性 0 件（承認済み例外は期限と理由を記録して管理）。セキュリティアナライザーのエラー・高重大度警告 0 件。<br/>※Sanitizer（ASan/MSan 等）はアンマネージド C/C++ コードを含まない純粋なマネージド C# プロジェクトのため対象外 | `src/PSSQLBulkCopy/PSSQLBulkCopy.csproj` / CI ワークフロー |
+| 1 | フォーマット | 採用 | `dotnet format src/PSSQLBulkCopy.slnx --verify-no-changes` | フォーマット違反 0 件 | `.editorconfig` / CI ワークフロー / `Makefile` |
+| 2 | Lint（型チェック・ビルドを含む） | 採用 | `dotnet build src/PSSQLBulkCopy.slnx --configuration Release -warnaserror`、`dotnet publish src/PSSQLBulkCopy/PSSQLBulkCopy.csproj --configuration Release --output artifacts/PSSQLBulkCopy`、`Test-ModuleManifest -Path artifacts/PSSQLBulkCopy/PSSQLBulkCopy.psd1`、`Invoke-ScriptAnalyzer -Severity Error, Warning` | コンパイルエラー 0 件、警告 0 件（セキュリティアナライザーを含む）、マニフェスト検証エラー 0 件、ScriptAnalyzer の Error / Warning 0 件 | `src/PSSQLBulkCopy/PSSQLBulkCopy.csproj` / CI ワークフロー / `Makefile` |
+| 3 | 単体テスト | 採用 | xUnit（`dotnet test --filter "Category!=ModuleIntegration&Category!=Integration"`、CSV 変換層・型マッピング層） | 全テスト合格。単体テスト・モジュール間結合テスト・ソフトウェア間結合テストの3種合算でラインカバレッジ 80% 以上・ブランチカバレッジ 70% 以上（除外: 自動生成コード） | テストプロジェクト（`src/PSSQLBulkCopy.Tests/`）・CI ワークフロー / `Makefile` |
+| 4 | モジュール間結合テスト | 採用 | xUnit + `CmdletHost`（`dotnet test --filter "Category=ModuleIntegration"`、コマンドレット層＋CSV 変換層＋型マッピング層の DB 非接続結合） | 全テスト合格。カバレッジは単体テスト・ソフトウェア間結合テストと合算で上記基準を満たすこと | テストプロジェクト（`src/PSSQLBulkCopy.Tests/`）・CI ワークフロー / `Makefile` |
+| 5 | ソフトウェア間結合テスト | 採用 | xUnit + Testcontainers（`dotnet test --filter "Category=Integration"`） | 全テスト合格。カバレッジは単体テスト・モジュール間結合テストと合算で上記基準を満たすこと | テストプロジェクト（`src/PSSQLBulkCopy.Tests/`）・CI ワークフロー / `Makefile` |
+| 6 | システムテスト | 採用 | `Invoke-Pester`（Pester、`Module.Tests.ps1` および `Scenario.Tests.ps1`。ゲート 2 の `publish` 成果物を使用） | 全シナリオ合格（カバレッジ測定対象外） | Pester テストスクリプト（`src/PSSQLBulkCopy.Tests/Scenarios/`）・CI ワークフロー / `Makefile` |
+| 7 | ミューテーションテスト | 採用 | `dotnet stryker`（Stryker.NET） | CSV 変換層・型マッピング層を対象にミューテーションスコア 80% 以上 | Stryker 設定ファイル（`src/PSSQLBulkCopy.Tests/stryker-config.json`）・CI ワークフロー / `Makefile` |
+| 8 | セキュリティ検証（静的解析・依存ライブラリの脆弱性監査・Sanitizer） | 一部採用 | 静的解析: .NET セキュリティアナライザー（`PSSQLBulkCopy.csproj` に `<EnableNETAnalyzers>true</EnableNETAnalyzers>` および `<AnalysisModeSecurity>All</AnalysisModeSecurity>` を設定し、CA2100/CA3000/CA5300 番台をゲート 2 の `-warnaserror` ビルドで検出）<br/>依存脆弱性監査: `dotnet list src/PSSQLBulkCopy.slnx package --vulnerable --include-transitive` | セキュリティアナライザーのエラー・警告 0 件。重大度 Critical / High の未対応脆弱性 0 件（承認済み例外は期限と理由を記録して管理）。<br/>※Sanitizer（ASan/MSan 等）はアンマネージド C/C++ コードを含まない純粋なマネージド C# プロジェクトのため対象外 | `src/PSSQLBulkCopy/PSSQLBulkCopy.csproj` / CI ワークフロー / `Makefile` |
+
+### テストカテゴリとカバレッジ合算・実行順の補足
+
+- **テストカテゴリの付与規約**:
+  - 単体テスト（ゲート 3）: `Category` トレイトを付与せず、フィルタ `Category!=ModuleIntegration&Category!=Integration` で実行する。
+  - モジュール間結合テスト（ゲート 4）: `[Trait("Category", "ModuleIntegration")]` を付与し、フィルタ `Category=ModuleIntegration` で実行する（`CmdletParameterTests` が該当）。
+  - ソフトウェア間結合テスト（ゲート 5）: `[Trait("Category", "Integration")]` を付与し、フィルタ `Category=Integration` で実行する。
+- **合算カバレッジ検証**: ゲート 3・4・5 の各実行で Cobertura 形式のカバレッジを収集し、ゲート 5 完了直後に ReportGenerator で3種を合算して基準（ライン 80% 以上・ブランチ 70% 以上）を検証する。
+- **モジュール Lint の実行位置**: `Test-ModuleManifest` はビルド済み `PSSQLBulkCopy.dll` を参照するため、ゲート 2 の中で `dotnet build` に続けて `dotnet publish` を実行し、`Test-ModuleManifest` と `PSScriptAnalyzer` をゲート 3（単体テスト）の前に完了させる。
 
 ## 終了条件
 
