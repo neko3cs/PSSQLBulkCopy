@@ -99,7 +99,7 @@ flowchart LR
 | `smallint` | 16ビット符号付き整数 (`short`) | |
 | `smallmoney` | 10進数 (`decimal`) | |
 | `text` | 文字列 (`string`) | |
-| `timestamp` | バイト配列 (`byte[]`) | |
+| `timestamp` | バイト配列 (`byte[]`) | 型マッピングおよび CSV 値変換のみ対応。SQL Server の自動採番列（`rowversion`）のため、バルクコピーで値を書き込むテーブルには使用不可 |
 | `tinyint` | 8ビット符号なし整数 (`byte`) | |
 | `varbinary` | バイト配列 (`byte[]`) | |
 | `varchar` | 文字列 (`string`) | |
@@ -108,7 +108,7 @@ flowchart LR
 | `date` | 日時 (`DateTime`) | |
 | `time` | 時間間隔 (`TimeSpan`) | |
 | `datetime2` | 日時 (`DateTime`) | |
-| `datetimeoffset` | オフセット付き日時 (`DateTimeOffset`) | |
+| `datetimeoffset` | オフセット付き日時 (`DateTimeOffset`) | SQL Server へは同一時点が UTC に正規化されて登録される（オフセット自体は保持されない） |
 
 ### 値行の変換規則
 
@@ -129,8 +129,8 @@ flowchart LR
 | :--- | :--- | :--- |
 | `uniqueidentifier` | GUID 文字列 | `123e4567-e89b-12d3-a456-426614174000` |
 | `time` | `TimeSpan` 形式 | `12:34:56` |
-| `datetimeoffset` | オフセット付き日時 | `2024-01-02T03:04:05+09:00` |
-| `binary`, `varbinary`, `image`, `timestamp` | 16 進数文字列（先頭の `0x` は任意、桁数は偶数） | `0xDEADBEEF` |
+| `datetimeoffset` | オフセット付き日時（SQL Server 登録時は同一時点が UTC に正規化され、オフセット自体は保持されない） | `2024-01-02T03:04:05+09:00` |
+| `binary`, `varbinary`, `image`, `timestamp` | 16 進数文字列（先頭の `0x` は任意、桁数は偶数。ただし `timestamp` は型マッピング・CSV 値変換のみ対応で、SQL Server のバルクコピー書き込み対象外） | `0xDEADBEEF` |
 | `xml` | XML 文字列（DTD は禁止。整形式であることを検証し、文字列のまま設定する。値行はカンマ区切りのためカンマを含められない） | `<a>1</a>` |
 | `variant` | 文字列のまま設定する | `abc` |
 
