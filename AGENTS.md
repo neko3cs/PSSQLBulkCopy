@@ -19,7 +19,7 @@ Recipes run in `pwsh` (`SHELL := pwsh`) on every OS so GNU make on Windows works
 
 ## Test Conventions
 - Assertions use Shouldly (`x.ShouldBe(y)`, `Should.Throw<T>(...)`), not `Assert.*`. xUnit is only the runner.
-- Integration tests need `[Trait("Category", "Integration")]` and the `SqlServer` collection; without the trait they run in the unit gate.
+- Module integration tests (DB-less cmdlet tests) need `[Trait("Category", "ModuleIntegration")]`; software integration tests need `[Trait("Category", "Integration")]` and the `SqlServer` collection; without either trait they run in the unit gate.
 - Run the cmdlet through `CmdletHost` (hosted runspace). Do not re-implement the bulk copy flow in tests.
 - Tests that must not connect use an unreachable address (`192.0.2.1`) with an invalid CSV, so the failure has to come from CSV validation.
 
