@@ -95,12 +95,17 @@ jobs:
         run: dotnet tool run dotnet-stryker --config-file stryker-config.json
 
       - name: 8. セキュリティ検証（依存ライブラリの脆弱性監査）
+        shell: pwsh
         run: |
-          dotnet list $SOLUTION package --vulnerable --include-transitive | tee vulnerable.txt
-          if grep -Eq '^\s*>.*\b(Critical|High)\b' vulnerable.txt; then
-            echo "Critical / High の脆弱性が検出されました。"
-            exit 1
-          fi
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $report = dotnet list $env:SOLUTION package --vulnerable --include-transitive 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $report
+          if ($code -ne 0) { throw "Dependency audit failed (exit code $code)." }
+          if ($report -match '(?m)^\s*>\s+\S+\s+.*\b(Critical|High)\b') {
+            throw 'Critical/High vulnerabilities detected.'
+          }
 
       - uses: actions/upload-artifact@v4
         if: always()
