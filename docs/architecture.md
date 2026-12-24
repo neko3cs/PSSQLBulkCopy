@@ -59,10 +59,16 @@ flowchart TB
 | :--- | :--- | :--- | :--- |
 | 実装言語・ターゲット | C# / `.NET Standard 2.0` | `netstandard2.0` | PowerShell 5.1（.NET Framework）と PowerShell 7+（.NET）の両方で単一成果物を動作させるため（[ADR-001](adr/ADR-001-binary-module-netstandard20.md)） |
 | PowerShell API 参照 | `PowerShellStandard.Library` | `5.1.0-preview-06`（`PrivateAssets="All"`） | 実行時の PowerShell ホストが提供するランタイムへバインドするため（[ADR-001](adr/ADR-001-binary-module-netstandard20.md)） |
-| SQL クライアント | `System.Data.SqlClient` | `4.8.6` | `SqlBulkCopy` による高速一括登録とトランザクション制御のため（[ADR-002](adr/ADR-002-sqlbulkcopy-single-transaction.md)） |
+| SQL クライアント | `System.Data.SqlClient` | `4.8.6`（ビルド時のパッケージ参照） | `SqlBulkCopy` による高速一括登録とトランザクション制御のため（[ADR-002](adr/ADR-002-sqlbulkcopy-single-transaction.md)） |
 | 実行ランタイム | Windows PowerShell / PowerShell | 5.1 / 7 以降 | 想定利用者の PowerShell 実行環境 |
 | テスト基盤（.NET） | xUnit / Shouldly / Testcontainers for .NET / Stryker.NET | テストプロジェクトは `net10.0`、`Microsoft.PowerShell.SDK` 7.6.10 固定 | 単体テスト、モジュール間結合テスト、SQL Server コンテナを用いたソフトウェア間結合テスト、ミューテーションテスト |
 | テスト・Lint 基盤（PowerShell） | Pester / PSScriptAnalyzer | Pester 5.0 以上 | モジュール検証、システムテスト、マニフェスト・スクリプト静的解析 |
+
+### SQL クライアントの実行時依存関係
+
+単一の配布モジュールで、Windows PowerShell 5.1 では .NET Framework、PowerShell 7 以降では各ホストの .NET に対応する実装を解決する。ホストが提供する互換実装を利用できる場合はそれを利用し、不足する依存関係は配布物で補う。利用者による DLL の差し替えや事前ロードを前提にしない。
+
+パッケージの参照バージョンだけでは実行時の互換性を判断できない。発行したモジュールから実際に解決される型とアセンブリをホストごとに確認する。
 
 ## 通信・データ・連携方式定義
 
