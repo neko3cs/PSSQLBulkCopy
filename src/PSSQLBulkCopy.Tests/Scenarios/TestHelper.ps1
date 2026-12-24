@@ -18,6 +18,28 @@ function Get-ThrownException {
   $null
 }
 
+function Invoke-TimeoutBoundaryTest {
+  param([int]$ConnectionTimeout, [scriptblock]$Action)
+
+  for ($attempt = 1; $attempt -le 3; $attempt++) {
+    try {
+      & $Action
+      return
+    }
+    catch {
+      if ($ConnectionTimeout -ne 0 -or $attempt -eq 3) { throw }
+
+      $cause = $_.Exception
+      while ($null -ne $cause -and $cause -isnot [ObjectDisposedException]) {
+        $cause = $cause.InnerException
+      }
+      if ($null -eq $cause) { throw }
+
+      Start-Sleep -Seconds 1
+    }
+  }
+}
+
 function Start-TestSqlServer {
   [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'テスト用ヘルパー')]
   param()

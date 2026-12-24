@@ -16,7 +16,7 @@ COVERAGE := "--collect:XPlat Code Coverage"
 .DEFAULT_GOAL := help
 .PHONY: help setup format format-check build publish lint-module \
         test-unit test-module-integration test-integration coverage-check \
-        test-module setup-legacy-host test-legacy-import test-scenario mutation audit quality clean
+        test-module test-retry setup-legacy-host test-legacy-import test-scenario mutation audit quality clean
 
 help: ## List targets
 	@Select-String -Path $(MAKEFILE_LIST) -Pattern '^([a-zA-Z_-]+):.*## (.*)$$' | ForEach-Object { '  {0,-24} {1}' -f $$_.Matches[0].Groups[1].Value, $$_.Matches[0].Groups[2].Value }
@@ -53,6 +53,9 @@ coverage-check: ## Gate 3-5: merged coverage thresholds (run after unit, module 
 	dotnet tool restore
 	dotnet tool run reportgenerator "-reports:coverage/**/coverage.cobertura.xml" "-targetdir:coverage/merged" "-reporttypes:Cobertura;TextSummary"
 	[xml]$$x = Get-Content coverage/merged/Cobertura.xml; $$l = [double]$$x.DocumentElement.GetAttribute("line-rate") * 100; $$b = [double]$$x.DocumentElement.GetAttribute("branch-rate") * 100; "line: $$l% (min 80%) / branch: $$b% (min 70%)"; if ($$l -lt 80 -or $$b -lt 70) { exit 1 }
+
+test-retry: ## Pester tests for the timeout retry policy (no Docker)
+	pwsh -NoProfile -NonInteractive -Command "Invoke-Pester -Path $(PESTER)/Retry.Tests.ps1 -Output Detailed -CI"
 
 test-module: publish ## Pester module tests only (no Docker)
 	pwsh -NoProfile -NonInteractive -Command "Invoke-Pester -Path $(PESTER)/Module.Tests.ps1 -Output Detailed -CI"

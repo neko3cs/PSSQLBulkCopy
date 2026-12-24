@@ -82,18 +82,10 @@ Describe 'Invoke-SqlBulkCopy 業務フロー' -Tag 'Scenario' {
     $params = $script:Base.Clone()
     Invoke-TestSql -Server $script:Sql -Query "CREATE TABLE $script:Table (Id int NOT NULL, Name nvarchar(50) NOT NULL, Age int NOT NULL, IsMale bit NULL)"
 
-    # PowerShell 7 同梱の System.Data.SqlClient 4.6.1.6 は、CI（Linux）で接続タイムアウト無制限（0）の初回接続が
-    # ObjectDisposedException で間欠的に失敗することがある。失敗時は全件ロールバックされるため、再試行しても二重登録にならない。
-    $registered = $false
-    foreach ($attempt in 1..3) {
-      try {
-        Invoke-SqlBulkCopy @params -CsvFilePath $script:Csv -ConnectionTimeout $Value -ErrorAction Stop
-        $registered = $true
-        break
-      }
-      catch { $lastError = $_; Start-Sleep -Seconds 1 }
+    # 接続待ち無制限で発生する既知の ObjectDisposedException だけを再試行する。
+    Invoke-TimeoutBoundaryTest -ConnectionTimeout $Value -Action {
+      Invoke-SqlBulkCopy @params -CsvFilePath $script:Csv -ConnectionTimeout $Value -ErrorAction Stop
     }
-    if (-not $registered) { throw $lastError }
 
     Invoke-TestSql -Server $script:Sql -Query "SELECT COUNT(*) FROM $script:Table" | Should -Be '3'
   }
