@@ -4,19 +4,26 @@ SQLBulkCopyをラップした、PowerShellコマンドレットです。
 
 テーブル名とCSVファイルパスを指定することで任意のテーブルにCSVの値を登録することが出来ます。
 
-## インストール方法
+## 対応環境とインストール
 
-パッケージはPowerShell Galleryへ公開してあります。
+**バージョン 2.0 から PowerShell 7.6 LTS 以上が必要です。** Windows PowerShell 5.1 と PowerShell 7.5 以前では、新版のインポート時に必要なバージョンが表示されます。
 
-[PowerShell Gallery | PSSQLBulkCopy 1.0.0](https://www.powershellgallery.com/packages/PSSQLBulkCopy/1.0.0)
-
-従って、以下のコマンドでインストールすることが出来ます。
+`pwsh` を起動し、`$PSVersionTable.PSVersion` でバージョンを確認してください。2.0 の [PowerShell Gallery](https://www.powershellgallery.com/packages/PSSQLBulkCopy) 公開後は、次のコマンドで導入できます。
 
 ```pwsh
-Install-Module -Name PSSQLBulkCopy
+Install-Module -Name PSSQLBulkCopy -MinimumVersion 2.0.0 -Scope CurrentUser
+Import-Module PSSQLBulkCopy -MinimumVersion 2.0.0
+Get-Command Invoke-SqlBulkCopy
 ```
 
-常用するようであれば、 `$PROFILE` へ `Import-Module -Name PSSQLBulkCopy` を記述しておくと良いと思います。
+## 1.x からの移行
+
+既存のコマンド名・引数・CSV 形式はそのまま使えます。自動実行では、実行アカウントでモジュールを利用できるようにしてから、起動先を変更してください。
+
+1. 対応版の PowerShell で `(Get-Process -Id $PID).Path` を実行し、`pwsh.exe` のパスを確認します。
+2. バッチでは `powershell.exe` をそのパスに置き換えます。例として `"C:\Program Files\PowerShell\7\pwsh.exe" -NoProfile -File "C:\Jobs\Import.ps1"` のように指定します。
+3. タスクスケジューラでは「操作」の「プログラム/スクリプト」に同じパスを指定し、「引数の追加」に `-NoProfile -File "C:\Jobs\Import.ps1"` などの引数を設定します。
+4. 自動実行と同じアカウントで `Get-Module -ListAvailable PSSQLBulkCopy` を実行し、2.0 以上が見えることを確認します。
 
 ## 使用方法
 

@@ -8,7 +8,8 @@
 
 @{
   RootModule        = 'PSSQLBulkCopy.dll'
-  ModuleVersion     = '1.0.0'
+  ModuleVersion     = '2.0.0'
+  PowerShellVersion = '7.6'
   GUID              = 'b75402ba-182f-4c0d-a7c2-08d34731b955'
   Author            = 'neko3cs'
   CompanyName       = 'Unknown'
