@@ -10,6 +10,7 @@
 | ADR-002 | [System.Data.SqlClient の SqlBulkCopy を単一トランザクション内で実行する](adr/ADR-002-sqlbulkcopy-single-transaction.md) | Accepted | 1回の実行につき1接続・1トランザクションで `SqlBulkCopy` を実行し、全件完了時のみコミットする |
 | ADR-003 | [2行目に SQL Server 型名を持つ独自 CSV 形式とインメモリ DataTable 経由のロードを採用する](adr/ADR-003-typed-csv-and-inmemory-datatable.md) | Accepted | 2行目に型名を持つ CSV をインメモリ `DataTable` へ変換してから DB 接続し、接続前に CSV エラーを検知する |
 | ADR-004 | [PowerShell 7.6 LTS 以上に対応環境を統一する](adr/ADR-004-powershell-76.md) | Accepted | `net10.0` のバイナリと最低バージョンを指定したマニフェストを配布する |
+| ADR-005 | [検証と公開の権限を分離する](adr/ADR-005-release.md) | Accepted | Gallery への公開成功を GitHub Release 作成の条件とする |
 
 ## アーキテクチャスタイル・分割方針定義
 
@@ -87,6 +88,31 @@ flowchart TB
 | 非機能: データ整合性（全件成功／全件ロールバック） | `SqlTransaction` に紐づけた `SqlBulkCopy` 実行と `using` による自動ロールバック | 全行を `DataTable` にインメモリ展開するため、利用可能メモリを超える巨大 CSV は処理できない |
 | 非機能: 接続制御（タイムアウト） | `ConnectionTimeout` を `SqlConnectionStringBuilder.ConnectTimeout` へ設定 | バルクコピー自体のコマンドタイムアウト（`SqlBulkCopy.BulkCopyTimeout`、既定 30 秒）とは別制御となる |
 | 非機能: セキュリティ（認証情報の非露出） | 接続文字列を内部フィールドのみに保持し、標準出力や独自例外メッセージへ含めない | パラメーターを平文文字列で受け取るため、PowerShell コマンド履歴の保護は利用者側の運用に依存する |
+
+### リリース方式
+
+保守者が公開対象のコミットに `v2.0.0` のようなタグを付けて push すると、GitHub Actions が次の順で処理する。通常のブランチ push や PR では公開しない。権限を分ける理由は [ADR-005](adr/ADR-005-release.md) に記す。
+
+| 段階 | 処理と次に進む条件 |
+| :--- | :--- |
+| 1. 対象の確定 | 新規の `v*` タグを対象とし、先頭の `v` を除いた文字列が対象コミットの `PSSQLBulkCopy.psd1` の `ModuleVersion` と一致する場合だけ進む。タグの更新・削除は公開の契機にしない。 |
+| 2. 品質確認 | 対象コミットで `quality.yml` を再利用し、[既存の8つの品質ゲート](tests.md#品質ゲートと基準) がすべて合格した場合だけ、その実行の Release ビルド成果物を引き渡す。 |
+| 3. パッケージ作成 | モジュール本体、マニフェスト、ヘルプ、依存アセンブリを含む単一の `.nupkg` を作成する。パッケージ名・版・内容を照合し、展開したモジュールを PowerShell 7.6 でインポートして `Invoke-SqlBulkCopy` を確認する。 |
+| 4. 承認と Gallery 公開 | `production` の保護規則を通過後、同じ実行の検証済みパッケージを取得する。作成時の SHA-256 と照合し、再ビルドせず `Publish-PSResource -NupkgPath` で PowerShell Gallery に公開する。 |
+| 5. GitHub Release 作成 | Gallery 公開成功後に限り、元のタグに対応する GitHub Release を同じ版で作成する。 |
+
+#### 公開権限と認証情報
+
+- リポジトリ管理者は `v*` タグの作成をリリース担当者に限定し、付け替えと削除を禁止する。GitHub Environment `production` はタグ `v*` のみ許可し、ブランチは許可しない。Required reviewers が利用可能な場合は必ず設定し、承認者は対象コミットと検証結果を確認する。
+- Gallery の API キーは対象を `PSSQLBulkCopy`、権限を `Push new or update packages`、有効期限を90日に限定する。管理者は期限前に更新し、`production` の Environment Secret `PSGALLERY_API_KEY` を差し替え、旧キーを失効させる。
+- `production` を参照するのは Gallery 公開ジョブだけとし、キーは公開ステップにのみ渡す。値をコマンド文字列、ログ、実行サマリー、成果物に含めない。公開ジョブではリポジトリ内のコードや配布モジュールを実行しない。
+- `GITHUB_TOKEN` のリポジトリ内容に対する権限は読み取りを基本とし、GitHub Release 作成ジョブだけに `contents: write` を与える。再利用する品質ゲートを含め、外部 Actions は完全なコミット SHA に固定する。
+
+#### 中断と復旧
+
+条件を満たさない段階で後続処理を止める。承認待ちの間は公開しない。公開前の失敗は原因を解消してから同じコミットで再実行する。ソース変更が必要なら新しい版とタグを使う。
+
+Gallery への送信結果が不明な場合も GitHub Release の自動作成を止める。担当者が Gallery の公開状況と実行記録を照合し、未公開と確認できるまで再送しない。Gallery 公開後に GitHub Release 作成だけが失敗した場合は、同じタグの Release が存在しないことを確認し、失敗したジョブだけを再実行する。既存の同名・同版パッケージだけを根拠に公開成功と判定しない。
 
 ## コーディングルール定義
 
