@@ -23,7 +23,7 @@
 | 単体テスト | 詳細設計（CSV 変換層・型マッピング層） | 外部依存なしで入力行シーケンスから `DataTable` 生成・型解決・検証エラーを確かめる（カバレッジ対象） | xUnit + Shouldly（`dotnet test`） |
 | モジュール間結合テスト | `specification.md`（機能単位の振る舞い・業務ルール・コンポーネント結合） | DB へ接続せず、PowerShell ホスト経由でコマンドレット層・CSV 変換層・型マッピング層を結合し、パラメーター検証・接続前 CSV 検証・ファイル読み込みエラーの振る舞いをブラックボックスで確かめる（カバレッジ対象） | xUnit + Shouldly + `CmdletHost`（`Microsoft.PowerShell.SDK`） |
 | ソフトウェア間結合テスト | `specification.md`（外部連携・入出力仕様） | Docker 等のコンテナランタイムで起動する SQL Server on Linux コンテナに対し、認証接続・全サポート型変換・バルクコピー・トランザクションコミット／ロールバックの振る舞いをブラックボックスで確かめる（カバレッジ対象） | xUnit + Shouldly + Testcontainers for .NET（SQL Server on Linux コンテナ） |
-| システムテスト | `requirements.md` の業務シナリオ（`docs/scenarios/`）・機能要件の受け入れ基準、および `specification.md` を通したアプリ全体の振る舞い | PowerShell からビルド済みモジュールをインポートし、マニフェスト・ヘルプ確認および SQL Server on Linux コンテナに対する `Invoke-SqlBulkCopy` 実行〜登録確認〜異常時ロールバックと再実行までの業務シナリオを通しで確かめる（カバレッジ対象外） | Pester（PowerShell 7+ / Windows PowerShell 5.1）+ Docker（SQL Server on Linux コンテナ） |
+| システムテスト | `requirements.md` の業務シナリオ（`docs/scenarios/`）・機能要件の受け入れ基準、および `specification.md` を通したアプリ全体の振る舞い | PowerShell からビルド済みモジュールをインポートし、マニフェスト・ヘルプ確認および SQL Server on Linux コンテナに対する `Invoke-SqlBulkCopy` 実行〜登録確認〜異常時ロールバックと再実行までの業務シナリオを通しで確かめる（カバレッジ対象外） | Pester（PowerShell 7.6 LTS 以上）+ Docker（SQL Server on Linux コンテナ） |
 | 構造による強制とレビュー | `architecture.md` | 依存方向（CSV 変換層・型マッピング層が PowerShell・SQL・ファイル I/O に依存しないこと）および実装規約を確かめる | .NET ビルド・アナライザー + PR レビュー |
 | 非機能要件の検証 | `requirements.md` の非機能要件 | 対応 PowerShell バージョンでの動作、UTF-8 日本語データ登録、接続タイムアウト動作、認証情報の非露出を確かめる | Pester / xUnit + CI マトリクス |
 | 単体テストの妥当性確認 | 単体テスト自体 | テストが仕様の境界や条件分岐を押さえているかを確かめる | Stryker.NET（ミューテーションテスト）+ PR レビュー |
@@ -93,6 +93,6 @@
 ### 検証限界と補完方針
 
 - **コンテナランタイムの必要性**: ソフトウェア間結合テストおよびシステムテストは Docker 等のコンテナランタイムを必要とする。コンテナを実行できない環境では未確認項目とその理由を PR に記録し、CI の結果で補完する。
-- **Windows ランナーでの DB 依存テスト**: GitHub Actions の Windows ランナーでは Linux コンテナを起動できないため、Windows PowerShell 5.1 では DB 不要のモジュール検証（`Module.Tests.ps1`）のみを自動実行する。DB を用いた業務フローの Windows PowerShell 5.1 での確認は Windows 端末での手動確認で補完する。
-- **Windows PowerShell 5.1 の実行環境制約**: Windows PowerShell 5.1 は Windows 専用であるため、Linux / macOS のみの開発環境では検証できない。CI の Windows ランナーまたは Windows 端末での手動確認で補完する。
+- **旧ホストでの拒否確認**: 旧環境はインポート拒否のみを確認する。Windows PowerShell 5.1 と PowerShell 7.5 で発行済みマニフェストを直接指定し、必要な 7.6 がエラーに示されることを確認する。実行環境がない場合は未確認と記録する。
+- **最低バージョンの検証**: CI のシステムテストは PowerShell 7.6 系で実行し、ホストの実バージョンを記録する。SC-001 では公開コマンドとヘルプ、SC-002 では実 SQL Server への全行登録、CSV 不正時の接続前拒否、失敗時のロールバックを確認する。README の対応環境と自動実行の移行例は FR-1 と照合する。
 - **大容量 CSV のメモリ上限**: インメモリ `DataTable` 方式のため、数百万行規模のデータに対するメモリ消費・タイムアウト挙動は通常の自動テストでは網羅しない。大量データ投入時は利用者が事前にテスト環境で試走して確認する。

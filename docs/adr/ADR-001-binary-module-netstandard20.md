@@ -2,7 +2,9 @@
 
 ## ステータス（Status）
 
-Accepted
+Deprecated
+
+[ADR-004](ADR-004-powershell-76.md) により置き換え。
 
 ## 意思決定内容（Decision）
 
