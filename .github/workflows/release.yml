@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: タグとモジュールの版を照合
+        id: version
+        shell: pwsh
+        run: |
+          $manifest = Import-PowerShellDataFile src/PSSQLBulkCopy/PSSQLBulkCopy.psd1
+          if (!$manifest.ModuleVersion -or $env:GITHUB_REF_NAME -cne "v$($manifest.ModuleVersion)") {
+            throw 'Release tag does not match ModuleVersion.'
+          }
+
+  quality:
+    needs: validate
+    uses: ./.github/workflows/quality.yml
+
+  gallery:
+    needs: quality
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gallery-package
+          path: package
+      - name: 検証済みパッケージの SHA-256 を照合
+        id: verify
+        shell: pwsh
+        env:
+          EXPECTED_HASH: ${{ needs.quality.outputs.sha256 }}
+        run: |
+          $files = @(Get-ChildItem package -File -Filter '*.nupkg')
+          if ($files.Count -ne 1 -or (Get-FileHash $files[0].FullName -Algorithm SHA256).Hash -ne $env:EXPECTED_HASH) {
+            throw 'Unexpected package or digest.'
+          }
+          "path=$($files[0].FullName)" >> $env:GITHUB_OUTPUT
+      - name: PowerShell Gallery に公開
+        shell: pwsh
+        env:
+          PACKAGE: ${{ steps.verify.outputs.path }}
+          PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+        run: |
+          if (!$env:PSGALLERY_API_KEY) { throw 'Gallery key is missing.' }
+          try {
+            Publish-PSResource -NupkgPath $env:PACKAGE -Repository PSGallery -ApiKey $env:PSGALLERY_API_KEY -ErrorAction Stop
+          } catch {
+            throw 'Gallery publication failed. Check the published version before retrying.'
+          }
+
+  release:
+    needs: gallery
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 既存タグの参照先を確認して GitHub Release を作成
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF" --jq .sha)
+          [[ "$commit" == "$GITHUB_SHA" ]] || { echo 'Release tag changed.'; exit 1; }
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
