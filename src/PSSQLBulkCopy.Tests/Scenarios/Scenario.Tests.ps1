@@ -34,6 +34,22 @@ Describe 'Invoke-SqlBulkCopy 業務フロー' -Tag 'Scenario' {
     Invoke-TestSql -Server $script:Sql -Query "SELECT Name FROM $script:Table WHERE Id = 2" | Should -Be 'Jiro'
   }
 
+  It '主キー重複で既存行を保持し先行する追加行も取り消す' {
+    $params = $script:Base.Clone()
+    Invoke-TestSql -Server $script:Sql -Query "CREATE TABLE $script:Table (Id int NOT NULL PRIMARY KEY, Name nvarchar(50) NOT NULL)"
+    Invoke-TestSql -Server $script:Sql -Query "INSERT INTO $script:Table VALUES (1, N'Alice'), (2, N'Bob')"
+    $snapshot = "SELECT (SELECT Id, Name FROM $script:Table ORDER BY Id FOR JSON PATH)"
+    $before = Invoke-TestSql -Server $script:Sql -Query $snapshot
+    $before | Should -Not -BeNullOrEmpty
+    $csv = Join-Path $TestDrive 'duplicate-key.csv'
+    Set-Content -Path $csv -Value @('Id,Name', 'int,nvarchar', '3,Carol', '2,Changed') -Encoding UTF8
+
+    $err = Get-ThrownException { Invoke-SqlBulkCopy @params -CsvFilePath $csv -ErrorAction Stop }
+
+    $err.GetBaseException().Number | Should -Be 2627
+    Invoke-TestSql -Server $script:Sql -Query $snapshot | Should -BeExactly $before
+  }
+
   It '途中の行で失敗すると全件ロールバックされ、CSV を直して再実行すると登録できる' {
     $params = $script:Base.Clone()
     Invoke-TestSql -Server $script:Sql -Query "CREATE TABLE $script:Table (Id int NOT NULL PRIMARY KEY, Name nvarchar(50) NOT NULL)"
