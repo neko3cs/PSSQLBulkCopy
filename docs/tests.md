@@ -85,6 +85,8 @@
 
 ### 重点リスク
 
+- **ヘルプの欠落**: SC-001 のシステムテストでは、PowerShell 7.6 以上で発行済みモジュールの `Get-Help Invoke-SqlBulkCopy -Full` を Pester で検証する。概要と [CLI のヘルプ参照](specification.md#コマンドライン操作powershell-cli) に定めた7項目を名前ごとに照合し、1件でも欠落、空白のみ、または名前・構文だけの表示なら不合格とする。共通パラメーターの説明で欠落を補わない。説明の意味は仕様表と照合し、表示順や文面の完全一致は求めない。
+
 - **未確認データ型の変換失敗**: `byte[]`（`binary`, `image`, `timestamp`, `varbinary`）、`Guid`（`uniqueidentifier`）、`object`（`variant`）、`XmlElement` を想定していた `xml`（実機検証で `SqlBulkCopy` が `XmlElement` を書き込めないと判明したため、検証済みの文字列として扱う）、`DateTimeOffset`（`datetimeoffset`）、`TimeSpan`（`time`）は、汎用型変換（`Convert.ChangeType`）では変換できない可能性が高いため、実 SQL Server を用いたソフトウェア間結合テストでの重点検証対象とする。
 - **パラメーター制約と既定値の不整合**: `ServerInstance` の省略時既定値適用および `ConnectionTimeout` の境界値（`0`、`65534`、負数、上限超過）の動作は、PowerShell ランタイム経由のモジュール間結合テストおよびシステムテストで重点的に検証する。
 - **途中失敗時のトランザクションロールバック**: 複数行の途中で制約違反や型不整合が発生した場合に、先行行を含めて全件ロールバックされることを実 SQL Server に対して検証する。

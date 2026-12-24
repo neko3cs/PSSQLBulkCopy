@@ -47,9 +47,10 @@ Scenario: 自動実行の起動先を移行する
 
 Scenario: モジュールをインポートして公開コマンドレットとヘルプを確認する
   Given PSSQLBulkCopy モジュールが配置されている
-  When モジュールをインポートし Get-Command と Get-Help を実行する
+  When モジュールをインポートし Get-Command と Get-Help Invoke-SqlBulkCopy -Full を実行する
   Then 公開されるコマンドは Invoke-SqlBulkCopy のみであり不要な関数やエイリアスは公開されない
-  And Get-Help Invoke-SqlBulkCopy でコマンドレット概要と各パラメーターの説明が表示される
+  And 概要から CSV のデータを SQL Server のテーブルに一括登録できると分かる
+  And 固有の7パラメーターすべてに、それぞれの指定内容を示す説明が表示される
 ```
 
 ## 関連する機能要件・受け入れ基準
