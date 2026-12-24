@@ -71,8 +71,24 @@ mutation: ## Gate 7: Stryker.NET mutation testing
 	dotnet tool restore
 	Set-Location src/PSSQLBulkCopy.Tests; dotnet tool run dotnet-stryker --config-file stryker-config.json
 
+# GNU Make 3.81 on Windows ignores .SHELLFLAGS. Invoke pwsh explicitly there.
+audit_command = $(1)
+ifeq ($(OS)-$(MAKE_VERSION),Windows_NT-3.81)
+audit_command = pwsh -NoProfile -NonInteractive -Command "$(1)"
+endif
+
+define audit_packages
+$$ErrorActionPreference = 'Stop'; \
+$$PSNativeCommandUseErrorActionPreference = $$false; \
+$$report = dotnet list '$(SOLUTION)' package --vulnerable --include-transitive 2>&1 | Out-String; \
+$$code = $$LASTEXITCODE; \
+Write-Host $$report; \
+if ($$code -ne 0) { throw ('Dependency audit failed (exit code {0}).' -f $$code) }; \
+if ($$report -match '(?m)^\s*>\s+\S+\s+.*\b(Critical|High)\b') { throw 'Critical/High vulnerabilities detected.' }
+endef
+
 audit: ## Gate 8: vulnerable dependency audit
-	@$$report = dotnet list $(SOLUTION) package --vulnerable --include-transitive 2>&1 | Out-String; Write-Host $$report; if ($$report -match '(?m)^\s*>.*(Critical|High)') { [Console]::Error.WriteLine("Critical/High vulnerabilities detected."); exit 1 }
+	@$(call audit_command,$(audit_packages))
 
 quality: clean format-check build lint-module test-unit test-module-integration test-integration coverage-check test-scenario mutation audit ## All gates 1-8 (needs Docker)
 
