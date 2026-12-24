@@ -51,7 +51,7 @@ namespace PSSQLBulkCopy
           }
           else if (types[i].GetNullableUnderlyingTypeString() is "bit")
           {
-            value = Convert.ToBoolean(Convert.ToInt16(columns[i]));
+            value = Convert.ToBoolean(Convert.ToInt16(columns[i], CultureInfo.InvariantCulture));
           }
           else
           {
@@ -80,7 +80,7 @@ namespace PSSQLBulkCopy
       if (targetType == typeof(object))
         return text;
 
-      return Convert.ChangeType(text, targetType);
+      return Convert.ChangeType(text, targetType, CultureInfo.InvariantCulture);
     }
 
     // SqlBulkCopyはxml列に文字列を要求するため、整形式であることだけを検証して文字列のまま渡す。
@@ -113,8 +113,11 @@ namespace PSSQLBulkCopy
     }
 
     private static bool IsNullable(this string self) =>
-      self.Trim().EndsWith("?");
-    private static string GetNullableUnderlyingTypeString(this string self) =>
-      self.IsNullable() ? self.Trim().Replace("?", "") : self.Trim();
+      self.Trim().EndsWith("?", StringComparison.Ordinal);
+    private static string GetNullableUnderlyingTypeString(this string self)
+    {
+      var typeName = self.Trim();
+      return typeName.IsNullable() ? typeName.Substring(0, typeName.Length - 1) : typeName;
+    }
   }
 }

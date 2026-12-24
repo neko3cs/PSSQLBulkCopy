@@ -32,10 +32,14 @@ public class CsvConversionTests
     exception.Message.ShouldContain("1");
   }
 
-  [Fact]
-  public void 未対応の型名はKeyNotFoundExceptionになる()
+  [Theory]
+  [InlineData("udt")]
+  [InlineData("int??")]
+  [InlineData("i?nt?")]
+  [InlineData("i?nt")]
+  public void 未対応の型名はKeyNotFoundExceptionになる(string sqlType)
   {
-    Should.Throw<System.Collections.Generic.KeyNotFoundException>(() => Convert("Id", "udt", "1"));
+    Should.Throw<System.Collections.Generic.KeyNotFoundException>(() => Convert("Id", sqlType, "1"));
   }
 
   [Fact]
@@ -127,6 +131,35 @@ public class CsvConversionTests
     { "datetimeoffset", "2024-01-02T03:04:05+09:00", new DateTimeOffset(2024, 1, 2, 3, 4, 5, TimeSpan.FromHours(9)) },
     { "variant", "anything", "anything" },
   };
+
+  public static TheoryData<string, string, object> CultureConversions => new()
+  {
+    { "bit", "+1", true },
+    { "decimal", "1.25", 1.25m },
+    { "date", "01/02/2024", new DateTime(2024, 1, 2) },
+  };
+
+  [Theory]
+  [MemberData(nameof(CultureConversions))]
+  public void 値変換は実行環境のカルチャーに依存しない(string sqlType, string text, object expected)
+  {
+    var previous = CultureInfo.CurrentCulture;
+    var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+    culture.NumberFormat.PositiveSign = "plus";
+    culture.NumberFormat.NumberDecimalSeparator = ",";
+    culture.NumberFormat.NumberGroupSeparator = ".";
+    culture.DateTimeFormat.ShortDatePattern = "dd/MM/yyyy";
+    try
+    {
+      CultureInfo.CurrentCulture = culture;
+      var table = Convert("A", sqlType, text);
+      table.Rows[0]["A"].ShouldBe(expected);
+    }
+    finally
+    {
+      CultureInfo.CurrentCulture = previous;
+    }
+  }
 
   [Theory]
   [MemberData(nameof(ValueConversions))]
