@@ -62,6 +62,18 @@
 | 7 | ミューテーションテスト | 採用 | `dotnet stryker`（Stryker.NET） | CSV 変換層・型マッピング層を対象にミューテーションスコア 80% 以上 | Stryker 設定ファイル（`src/PSSQLBulkCopy.Tests/stryker-config.json`）・CI ワークフロー / `Makefile` |
 | 8 | セキュリティ検証（静的解析・依存ライブラリの脆弱性監査・Sanitizer） | 一部採用 | 静的解析: .NET セキュリティアナライザー（`PSSQLBulkCopy.csproj` に `<EnableNETAnalyzers>true</EnableNETAnalyzers>` および `<AnalysisModeSecurity>All</AnalysisModeSecurity>` を設定し、CA2100/CA3000/CA5300 番台をゲート 2 の `-warnaserror` ビルドで検出）<br/>依存脆弱性監査: `dotnet list src/PSSQLBulkCopy.slnx package --vulnerable --include-transitive` | セキュリティアナライザーのエラー・警告 0 件。重大度 Critical / High の未対応脆弱性 0 件（承認済み例外は期限と理由を記録して管理）。<br/>※Sanitizer（ASan/MSan 等）はアンマネージド C/C++ コードを含まない純粋なマネージド C# プロジェクトのため対象外 | `src/PSSQLBulkCopy/PSSQLBulkCopy.csproj` / CI ワークフロー / `Makefile` |
 
+### ゲート 8 の依存ライブラリ監査
+
+ローカルの `make audit`（`make quality` からの実行を含む）と CI の監査ステップに同じ判定を適用する。まず監査コマンド自体の終了コードを確認し、正常終了した場合に限り、直接依存と推移的依存の検出結果を評価する。出力を保存・整形するコマンドが成功しても、監査の失敗を引き継ぐ。
+
+| 監査コマンド | 検出結果 | 依存ライブラリ監査の判定 |
+| :--- | :--- | :--- |
+| 起動できない、または終了コードが 0 以外 | 検出行の有無を問わない | 失敗。監査の実行エラーとして報告し、取得できた終了コードを示す |
+| 終了コードが 0 | 未対応の Critical または High が 1 件以上 | 失敗。重大度の基準を満たさないことを報告する |
+| 終了コードが 0 | 未対応の Critical と High がともに 0 件 | 合格。Moderate または Low のみの検出も含む |
+
+失敗時はローカルでは対象の make ターゲットを非ゼロで終了させ、CI では監査ステップとジョブを失敗させる。障害の調査に使えるよう、監査コマンドの診断出力を残す。
+
 ### テストカテゴリとカバレッジ合算・実行順の補足
 
 - **テストカテゴリの付与規約**:
