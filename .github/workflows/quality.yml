@@ -24,6 +24,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: PowerShell 7.6 の準備
+        run: |
+          dotnet tool install PowerShell --version 7.6.10 --tool-path "$RUNNER_TEMP/ps76"
+          echo "$RUNNER_TEMP/ps76" >> "$GITHUB_PATH"
+
       - name: ツールの復元
         run: dotnet tool restore
 
@@ -75,9 +80,13 @@ jobs:
           "line: $line% / branch: $branch%"
           if ($line -lt 80 -or $branch -lt 70) { throw "カバレッジ基準を満たしていません。" }
 
-      - name: 6. システムテスト（Pester / PowerShell 7+）
+      - name: 6. システムテスト（Pester / PowerShell 7.6）
         shell: pwsh
         run: |
+          $PSVersionTable.PSVersion.ToString()
+          if ($PSVersionTable.PSVersion.Major -ne 7 -or $PSVersionTable.PSVersion.Minor -ne 6) {
+            throw "PowerShell 7.6 が必要です。"
+          }
           Install-Module Pester -MinimumVersion 5.0 -Force -SkipPublisherCheck -Scope CurrentUser
           Invoke-Pester -Path src/PSSQLBulkCopy.Tests/Scenarios -Output Detailed -CI
 
@@ -101,22 +110,3 @@ jobs:
             coverage/merged
             src/PSSQLBulkCopy.Tests/StrykerOutput
           if-no-files-found: ignore
-
-  # Windows PowerShell 5.1 でのモジュール検証（Windows ランナーでは Linux コンテナを使えないため DB 不要の検証のみ）
-  module-windows-powershell:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-
-      - name: モジュールのビルド
-        run: dotnet publish src/PSSQLBulkCopy/PSSQLBulkCopy.csproj --configuration Release --output artifacts/PSSQLBulkCopy
-
-      - name: Pester（Windows PowerShell 5.1）
-        shell: powershell
-        run: |
-          Install-Module Pester -MinimumVersion 5.0 -Force -SkipPublisherCheck -Scope CurrentUser
-          Invoke-Pester -Path src/PSSQLBulkCopy.Tests/Scenarios/Module.Tests.ps1 -Output Detailed -CI

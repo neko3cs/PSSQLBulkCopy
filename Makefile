@@ -16,7 +16,7 @@ COVERAGE := "--collect:XPlat Code Coverage"
 .DEFAULT_GOAL := help
 .PHONY: help setup format format-check build publish lint-module \
         test-unit test-module-integration test-integration coverage-check \
-        test-module test-scenario mutation audit quality clean
+        test-module setup-legacy-host test-legacy-import test-scenario mutation audit quality clean
 
 help: ## List targets
 	@Select-String -Path $(MAKEFILE_LIST) -Pattern '^([a-zA-Z_-]+):.*## (.*)$$' | ForEach-Object { '  {0,-24} {1}' -f $$_.Matches[0].Groups[1].Value, $$_.Matches[0].Groups[2].Value }
@@ -55,7 +55,14 @@ coverage-check: ## Gate 3-5: merged coverage thresholds (run after unit, module 
 	[xml]$$x = Get-Content coverage/merged/Cobertura.xml; $$l = [double]$$x.DocumentElement.GetAttribute("line-rate") * 100; $$b = [double]$$x.DocumentElement.GetAttribute("branch-rate") * 100; "line: $$l% (min 80%) / branch: $$b% (min 70%)"; if ($$l -lt 80 -or $$b -lt 70) { exit 1 }
 
 test-module: publish ## Pester module tests only (no Docker)
-	Invoke-Pester -Path $(PESTER)/Module.Tests.ps1 -Output Detailed -CI
+	pwsh -NoProfile -NonInteractive -Command "Invoke-Pester -Path $(PESTER)/Module.Tests.ps1 -Output Detailed -CI"
+
+setup-legacy-host: ## Install PowerShell 7.5 locally for rejection checks (.NET 9 runtime required)
+	dotnet tool install PowerShell --version "7.5.*" --tool-path artifacts/ps75
+
+LEGACY_HOST ?= powershell.exe
+test-legacy-import: publish ## Check manifest rejection on 5.1 or 7.5 (set LEGACY_HOST to the old executable)
+	$(LEGACY_HOST) -NoProfile -NonInteractive -Command "if ($$PSVersionTable.PSVersion -ge [version]'7.6') { throw 'Expected an older host' }; try { Import-Module ./$(MODULE)/PSSQLBulkCopy.psd1 -ErrorAction Stop } catch { if ($$_.Exception.Message.Contains('7.6') -and !(Get-Module PSSQLBulkCopy)) { Write-Output $$_.Exception.Message; exit 0 }; throw }; throw 'Unexpected import success'"
 
 test-scenario: publish ## Gate 6: system tests via Pester (needs Docker)
 	Invoke-Pester -Path $(PESTER) -Output Detailed -CI

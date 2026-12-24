@@ -1,4 +1,4 @@
-﻿# モジュール検証（DB 不要）。PowerShell 7+ / Windows PowerShell 5.1 の両方で実行できる。
+﻿#requires -Version 7.6
 BeforeAll {
   . (Join-Path $PSScriptRoot 'TestHelper.ps1')
   $script:ManifestPath = Get-TestModuleManifestPath
@@ -11,8 +11,15 @@ AfterAll {
 }
 
 Describe 'モジュールマニフェスト' -Tag 'Module' {
-  It 'Test-ModuleManifest が成功する' {
-    { Test-ModuleManifest -Path $script:ManifestPath -ErrorAction Stop } | Should -Not -Throw
+  It '発行したマニフェストは PowerShell 7.6 以上を要求する' {
+    $manifest = Test-ModuleManifest -Path $script:ManifestPath -ErrorAction Stop
+    $manifest.PowerShellVersion | Should -Be ([version]'7.6')
+    $manifest.Version.Major | Should -Be 2
+  }
+
+  It 'ホスト提供の PowerShell API を同梱しない' {
+    $root = Split-Path $script:ManifestPath
+    Get-ChildItem $root -Recurse -Filter System.Management.Automation.dll | Should -BeNullOrEmpty
   }
 
   It '公開コマンドレットは Invoke-SqlBulkCopy のみである' {

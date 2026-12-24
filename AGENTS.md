@@ -27,7 +27,7 @@ Recipes run in `pwsh` (`SHELL := pwsh`) on every OS so GNU make on Windows works
 - `Microsoft.PowerShell.SDK` is pinned to 7.6.10 (verified 2026-12). 7.7.x targets net11.0 and does not restore into the net10.0 test project.
 - `xml` columns go to `SqlBulkCopy` as `string`. `XmlElement` and `SqlXml` both fail with `InvalidCastException`. Only well-formedness is checked, with DTD prohibited (XXE protection).
 - `datetimeoffset` is stored as UTC (offset is lost). `timestamp` (rowversion) cannot be written; only its type mapping is tested.
-- Pester scripts must run on Windows PowerShell 5.1: keep the UTF-8 BOM on `.ps1`/`.psd1` containing Japanese, use two-argument `Join-Path`, never name a variable `$Args`, and splat from a plain local variable (`@params`, not `@script:x`).
+- Use PowerShell 7.6 LTS or later for development and Pester. CI tests the 7.6 baseline. Reference System.Management.Automation only at compile time. Never publish the host API assembly with the module.
 - `src/PSSQLBulkCopy/TypeMapper.cs` is CRLF with a BOM; the other sources are LF. Preserve line endings when editing, or the diff becomes the whole file.
 - PowerShell 7 loads its own bundled `System.Data.SqlClient` 4.6.1.6 (not the module's 4.8.6). On CI (Linux, pwsh 7.6.10) a `ConnectionTimeout 0` connection intermittently fails with `ObjectDisposedException`; the Pester scenario retries up to 3 times. Root cause not pinned down; do not "fix" it by changing the cmdlet without a reproduction.
 - On Apple Silicon the SQL Server image runs under amd64 emulation, so the first container start is slow.
