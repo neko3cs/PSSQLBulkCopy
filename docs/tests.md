@@ -97,6 +97,8 @@
 
 ### 重点リスク
 
+- **CSV の行数不足と接続失敗の取り違え**: SC-002 の行数不足のシステムテストでは、到達不能な接続先（`192.0.2.1`）を指定し、発行済みモジュールが返すエラーに [CSV 行構成と列数の検証規則](specification.md#csv-行構成と列数の検証規則) の行数不足メッセージが含まれる場合に限り合格とする。例外の発生だけでは合格とせず、接続タイムアウト、認証失敗、その他の原因による終了は不合格とする。
+
 - **ヘルプの欠落**: SC-001 のシステムテストでは、PowerShell 7.6 以上で発行済みモジュールの `Get-Help Invoke-SqlBulkCopy -Full` を Pester で検証する。概要と [CLI のヘルプ参照](specification.md#コマンドライン操作powershell-cli) に定めた7項目を名前ごとに照合し、1件でも欠落、空白のみ、または名前・構文だけの表示なら不合格とする。共通パラメーターの説明で欠落を補わない。説明の意味は仕様表と照合し、表示順や文面の完全一致は求めない。
 
 - **未確認データ型の変換失敗**: `byte[]`（`binary`, `image`, `timestamp`, `varbinary`）、`Guid`（`uniqueidentifier`）、`object`（`variant`）、`XmlElement` を想定していた `xml`（実機検証で `SqlBulkCopy` が `XmlElement` を書き込めないと判明したため、検証済みの文字列として扱う）、`DateTimeOffset`（`datetimeoffset`）、`TimeSpan`（`time`）は、汎用型変換（`Convert.ChangeType`）では変換できない可能性が高いため、実 SQL Server を用いたソフトウェア間結合テストでの重点検証対象とする。
