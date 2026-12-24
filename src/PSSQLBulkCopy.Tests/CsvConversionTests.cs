@@ -13,6 +13,25 @@ public class CsvConversionTests
 {
   private static DataTable Convert(params string[] lines) => lines.ToDataTableFromCsvLines();
 
+  [Theory]
+  [InlineData("xml ?", "<a>")]
+  [InlineData("bit ?", "true")]
+  [InlineData(" int\t? ", "DBNULL")]
+  public void NULL許容記号の直前に空白があれば値に関係なく型名エラーになる(string type, string value)
+  {
+    Should.Throw<System.Collections.Generic.KeyNotFoundException>(() => Convert("A", type, value));
+  }
+
+  [Fact]
+  public void NULL許容型の外側に空白があってもXML検証とbit整数変換を適用する()
+  {
+    Should.Throw<System.Xml.XmlException>(() => Convert("A", " xml? ", "<a>"));
+    Should.Throw<FormatException>(() => Convert("A", " bit? ", "true"));
+    using var table = Convert("A,B", " xml? , bit? ", "<a/>,2");
+    table.Rows[0][0].ShouldBe("<a/>");
+    table.Rows[0][1].ShouldBe(true);
+  }
+
   [Fact]
   public void 行数が3行未満の場合はInvalidOperationExceptionになる()
   {
