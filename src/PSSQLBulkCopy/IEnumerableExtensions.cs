@@ -24,11 +24,14 @@ namespace PSSQLBulkCopy
       var table = new DataTable();
       foreach (var i in Enumerable.Range(0, columnNames.Length))
       {
+        var typeName = types[i].Trim();
+        var nullable = typeName.EndsWith("?", StringComparison.Ordinal);
+        types[i] = nullable ? typeName.Substring(0, typeName.Length - 1) : typeName;
         table.Columns.Add(new DataColumn
         {
           ColumnName = columnNames[i],
-          DataType = TypeMapper.GetType(types[i].GetNullableUnderlyingTypeString()),
-          AllowDBNull = types[i].IsNullable()
+          DataType = TypeMapper.GetExactType(types[i]),
+          AllowDBNull = nullable
         });
       }
       foreach (var item in items.Skip(2))
@@ -45,17 +48,17 @@ namespace PSSQLBulkCopy
           {
             value = DBNull.Value;
           }
-          else if (types[i].GetNullableUnderlyingTypeString() is "xml")
+          else if (types[i] is "xml")
           {
             value = ValidateXml(columns[i]);
           }
-          else if (types[i].GetNullableUnderlyingTypeString() is "bit")
+          else if (types[i] is "bit")
           {
             value = Convert.ToBoolean(Convert.ToInt16(columns[i], CultureInfo.InvariantCulture));
           }
           else
           {
-            value = ConvertValue(columns[i], TypeMapper.GetType(types[i].GetNullableUnderlyingTypeString()));
+            value = ConvertValue(columns[i], table.Columns[i].DataType);
           }
 
           row[columnNames[i]] = value ?? DBNull.Value;
@@ -110,14 +113,6 @@ namespace PSSQLBulkCopy
       for (var i = 0; i < bytes.Length; i++)
         bytes[i] = byte.Parse(hex.Substring(i * 2, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
       return bytes;
-    }
-
-    private static bool IsNullable(this string self) =>
-      self.Trim().EndsWith("?", StringComparison.Ordinal);
-    private static string GetNullableUnderlyingTypeString(this string self)
-    {
-      var typeName = self.Trim();
-      return typeName.IsNullable() ? typeName.Substring(0, typeName.Length - 1) : typeName;
     }
   }
 }

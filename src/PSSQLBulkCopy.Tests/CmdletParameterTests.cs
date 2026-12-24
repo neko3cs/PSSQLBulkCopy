@@ -101,10 +101,13 @@ public sealed class CmdletParameterTests : IDisposable
     CmdletHost.Find<InvalidOperationException>(result.Error).ShouldNotBeNull();
   }
 
-  [Fact]
-  public void CSVに未対応の型名がある場合は接続前にKeyNotFoundExceptionで失敗する()
+  [Theory]
+  [InlineData("udt")]
+  [InlineData("xml ?")]
+  [InlineData("bit ?")]
+  public void CSVに未対応の型名がある場合は接続前にKeyNotFoundExceptionで失敗する(string type)
   {
-    var result = CmdletHost.Invoke(Parameters(WriteCsv("A", "udt", "1")));
+    var result = CmdletHost.Invoke(Parameters(WriteCsv("A", type, "1")));
 
     CmdletHost.Find<KeyNotFoundException>(result.Error).ShouldNotBeNull();
   }

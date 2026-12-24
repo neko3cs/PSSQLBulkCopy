@@ -39,6 +39,8 @@ namespace PSSQLBulkCopy
       { "datetimeoffset"   , typeof(DateTimeOffset) },
     };
 
-    public static Type GetType(string typeName) => _typeMap[typeName.Trim()];
+    public static Type GetType(string typeName) => GetExactType(typeName.Trim());
+
+    internal static Type GetExactType(string typeName) => _typeMap[typeName];
   }
 }

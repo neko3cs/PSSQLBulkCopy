@@ -141,6 +141,8 @@ public sealed class BulkCopyIntegrationTests : IDisposable
   [Theory]
   [InlineData("bigint", "bigint", "9223372036854775807", "CAST({0} AS nvarchar(max))", "9223372036854775807")]
   [InlineData("binary(4)", "binary", "0x01020304", "CONVERT(varchar(max), {0}, 2)", "01020304")]
+  [InlineData("xml", " xml? ", "<a>1</a>", "CAST({0} AS nvarchar(max))", "<a>1</a>")]
+  [InlineData("bit", " bit? ", "2", "CAST({0} AS nvarchar(max))", "1")]
   [InlineData("bit", "bit", "1", "CAST({0} AS nvarchar(max))", "1")]
   [InlineData("char(5)", "char", "abc", "RTRIM({0})", "abc")]
   [InlineData("datetime", "datetime", "2024-01-02 03:04:05", "CONVERT(nvarchar(30), {0}, 120)", "2024-01-02 03:04:05")]

@@ -63,6 +63,15 @@ Describe 'Invoke-SqlBulkCopy のパラメーター' -Tag 'Module' {
       Should -BeTrue
   }
 
+  It '型名 <SqlType> は接続前に未対応型として拒否される' -ForEach @(
+    @{ SqlType = 'xml ?' }, @{ SqlType = 'bit ?' }
+  ) {
+    $bad = Join-Path $TestDrive 'invalid-type.csv'
+    Set-Content -Path $bad -Value @('A', $SqlType, 'DBNULL') -Encoding UTF8
+    $err = Get-ThrownException { Invoke-SqlBulkCopy -ServerInstance '192.0.2.1' -Database d -Username u -Password p -TableName t -CsvFilePath $bad -ErrorAction Stop }
+    $err.GetBaseException() | Should -BeOfType ([System.Collections.Generic.KeyNotFoundException])
+  }
+
   It 'CSV が 3 行未満の場合は接続せずに失敗する' {
     $bad = Join-Path $TestDrive 'short.csv'
     Set-Content -Path $bad -Value @('A', 'int')

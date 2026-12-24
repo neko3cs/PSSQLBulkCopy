@@ -57,20 +57,25 @@ namespace PSSQLBulkCopy
     [ValidateRange(0, 65534)]
     public int ConnectionTimeout { get; set; } = 15;
 
-    private string _connectionString;
+    private Lazy<string> _connectionString;
     private IEnumerable<string> _csvLines;
 
     protected override void BeginProcessing()
     {
-      _connectionString = new SqlConnectionStringBuilder
+      // CSV 検証が完了するまで SQL クライアントを初期化しない。
+      var server = ServerInstance;
+      var database = Database;
+      var user = Username;
+      var password = Password;
+      var timeout = ConnectionTimeout;
+      _connectionString = new Lazy<string>(() => new SqlConnectionStringBuilder
       {
-        DataSource = ServerInstance,
-        InitialCatalog = Database,
-        UserID = Username,
-        Password = Password,
-        ConnectTimeout = ConnectionTimeout
-
-      }.ConnectionString;
+        DataSource = server,
+        InitialCatalog = database,
+        UserID = user,
+        Password = password,
+        ConnectTimeout = timeout
+      }.ConnectionString);
 
       _csvLines = File.ReadAllLines(CsvFilePath, Encoding.UTF8);
     }
@@ -78,7 +83,7 @@ namespace PSSQLBulkCopy
     protected override void ProcessRecord()
     {
       using (var dataTable = _csvLines.ToDataTableFromCsvLines())
-      using (var connection = new SqlConnection(_connectionString))
+      using (var connection = new SqlConnection(_connectionString.Value))
       {
         connection.Open();
         using (var transaction = connection.BeginTransaction())
