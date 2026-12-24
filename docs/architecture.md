@@ -91,7 +91,7 @@ flowchart TB
 
 ### リリース方式
 
-保守者が公開対象のコミットに `v2.0.0` のようなタグを付けて push すると、GitHub Actions が次の順で処理する。通常のブランチ push や PR では公開しない。権限を分ける理由は [ADR-005](adr/ADR-005-release.md) に記す。
+リリース担当者が直接、または AI エージェントに依頼して、公開対象のコミットに `v2.0.0` のようなタグを付けて push すると、GitHub Actions が次の順で処理する。通常のブランチ push や PR では公開しない。権限を分ける理由は [ADR-005](adr/ADR-005-release.md) に記す。
 
 | 段階 | 処理と次に進む条件 |
 | :--- | :--- |
@@ -99,11 +99,12 @@ flowchart TB
 | 2. 品質確認 | 対象コミットで `quality.yml` を再利用し、[既存の8つの品質ゲート](tests.md#品質ゲートと基準) がすべて合格した場合だけ、その実行の Release ビルド成果物を引き渡す。 |
 | 3. パッケージ作成 | モジュール本体、マニフェスト、ヘルプ、依存アセンブリを含む単一の `.nupkg` を作成する。パッケージ名・版・内容を照合し、展開したモジュールを PowerShell 7.6 でインポートして `Invoke-SqlBulkCopy` を確認する。 |
 | 4. 承認と Gallery 公開 | `production` の保護規則を通過後、同じ実行の検証済みパッケージを取得する。作成時の SHA-256 と照合し、再ビルドせず `Publish-PSResource -NupkgPath` で PowerShell Gallery に公開する。 |
-| 5. GitHub Release 作成 | Gallery 公開成功後に限り、元のタグに対応する GitHub Release を同じ版で作成する。 |
+| 5. GitHub Release 作成 | Gallery 公開成功後に限り、既存のタグが検証したコミットを指すことを確認して同じ版の GitHub Release を作成する。タグが存在しない場合や参照先が異なる場合は停止する。 |
 
 #### 公開権限と認証情報
 
-- リポジトリ管理者は `v*` タグの作成をリリース担当者に限定し、付け替えと削除を禁止する。GitHub Environment `production` はタグ `v*` のみ許可し、ブランチは許可しない。Required reviewers が利用可能な場合は必ず設定し、承認者は対象コミットと検証結果を確認する。
+- リポジトリ管理者は `v*` タグの作成をリリース担当者に限定し、付け替えと削除を禁止する。AI エージェントへの依頼時も担当者の権限の範囲で操作する。GitHub Actions はタグの作成・変更・削除を行わない。
+- GitHub Environment `production` はタグ `v*` のみ許可し、ブランチは許可しない。Required reviewers が利用可能な場合は必ず設定し、承認者は対象コミットと検証結果を確認する。
 - Gallery の API キーは対象を `PSSQLBulkCopy`、権限を `Push new or update packages`、有効期限を90日に限定する。管理者は期限前に更新し、`production` の Environment Secret `PSGALLERY_API_KEY` を差し替え、旧キーを失効させる。
 - `production` を参照するのは Gallery 公開ジョブだけとし、キーは公開ステップにのみ渡す。値をコマンド文字列、ログ、実行サマリー、成果物に含めない。公開ジョブではリポジトリ内のコードや配布モジュールを実行しない。
 - `GITHUB_TOKEN` のリポジトリ内容に対する権限は読み取りを基本とし、GitHub Release 作成ジョブだけに `contents: write` を与える。再利用する品質ゲートを含め、外部 Actions は完全なコミット SHA に固定する。
