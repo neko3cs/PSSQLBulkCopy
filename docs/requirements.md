@@ -47,7 +47,9 @@ flowchart LR
 利用者が PowerShell 環境へモジュールを導入し、`Invoke-SqlBulkCopy` コマンドレットおよびそのヘルプを利用できる。
 
 - **受け入れ基準**:
-  - PowerShell Gallery から `Install-Module -Name PSSQLBulkCopy` でインストールし、インポートできること。
+  - PowerShell 7.6 LTS 以上で PowerShell Gallery から `Install-Module -Name PSSQLBulkCopy` で導入し、インポートできること。
+  - 7.6 未満で新版のマニフェストをインポートすると、必要な最低バージョンが分かること。
+  - README で旧版からの破壊的変更と、バッチやタスクスケジューラの起動先を `powershell.exe` から 7.6 以上の `pwsh.exe` に切り替える方法を確認できること。
   - `Invoke-SqlBulkCopy` コマンドレットのみが公開され、不要な関数やエイリアスが公開されないこと。
   - `Get-Help Invoke-SqlBulkCopy` によりコマンドレットおよび各パラメーターの説明を参照できること。
 
@@ -92,7 +94,7 @@ SQL Server 認証で指定されたサーバーインスタンス・データベ
 
 | 区分 | 達成目標 | 条件 |
 | :--- | :--- | :--- |
-| 対応環境 | Windows PowerShell 5.1 および PowerShell 7 以降で同一モジュールが動作すること | .NET Standard 2.0 互換ランタイム上で実行する場合 |
+| 対応環境 | PowerShell 7.6 LTS 以上で発行済みモジュールを利用できること | Windows PowerShell 5.1 を含む 7.6 未満は対象外 |
 | 文字コード | 日本語を含むマルチバイト文字を文字化けなく登録できること | 入力 CSV が UTF-8 エンコーディングである場合 |
 | データ整合性 | 1回の実行で全件登録または全件ロールバックのいずれかとなること | 書き込み途中のエラー発生時を含む |
 | 接続制御 | 接続待機の上限時間を 0〜65534 秒の範囲で制御でき、既定値は 15 秒であること | `0` 指定時は接続試行をタイムアウトしない |

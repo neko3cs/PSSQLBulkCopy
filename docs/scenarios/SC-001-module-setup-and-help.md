@@ -6,21 +6,45 @@ Active
 
 ## 概要
 
-利用者が PowerShell 環境（Windows PowerShell 5.1 または PowerShell 7 以降）へ `PSSQLBulkCopy` モジュールを導入し、公開コマンドレット `Invoke-SqlBulkCopy` とそのヘルプを確認できる状態にする。
+利用者が PowerShell 7.6 LTS 以上でモジュールを導入し、公開コマンドレットとヘルプを確認する。
 
-- **開始条件**: 利用者の端末に Windows PowerShell 5.1 または PowerShell 7 以降がインストールされていること。
+- **開始条件**: 利用者が手動または自動でモジュールを実行する環境を準備できること。
 - **完了時の状態**: モジュールがインポートされ、`Invoke-SqlBulkCopy` のみが公開コマンドレットとして利用可能であり、`Get-Help` でパラメーター説明を参照できる。
+
+## 業務フロー
+
+```mermaid
+flowchart TD
+    A[README と実行環境を確認] --> B{PowerShell 7.6 以上か}
+    B -->|いいえ| C[対応版を導入し起動先を切り替える]
+    C --> D[モジュールを導入してインポート]
+    B -->|はい| D
+    D --> E[公開コマンドとヘルプを確認]
+```
 
 ## 手順
 
-1. 利用者が PowerShell Gallery から `Install-Module -Name PSSQLBulkCopy` でモジュールをインストールする（ローカル検証時はビルド成果物のマニフェストを指定してインポートする）。
-2. 利用者が `Import-Module PSSQLBulkCopy` でモジュールをインポートする。
-3. 利用者が `Get-Command -Module PSSQLBulkCopy` で公開コマンドレットを確認する。
-4. 利用者が `Get-Help Invoke-SqlBulkCopy -Full` でコマンドレットおよび各パラメーターのヘルプを参照する。
+1. README で最低バージョンを確認する。旧ホストで新版のマニフェストを読み込んで拒否された場合は、通知された必要バージョンを確認する。
+2. 必要に応じて PowerShell 7.6 以上を導入し、バッチやタスクの起動先を `powershell.exe` から対応版の `pwsh.exe` に変更する。実行先でバージョンを確認する。
+
+3. 利用者が PowerShell Gallery から `Install-Module -Name PSSQLBulkCopy` でモジュールをインストールする（ローカル検証時はビルド成果物のマニフェストを指定してインポートする）。
+4. 利用者が `Import-Module PSSQLBulkCopy` でモジュールをインポートする。
+5. 利用者が `Get-Command -Module PSSQLBulkCopy` で公開コマンドレットを確認する。
+6. 利用者が `Get-Help Invoke-SqlBulkCopy -Full` でコマンドレットおよび各パラメーターのヘルプを参照する。
 
 ## 合格条件（Given-When-Then）
 
 ```gherkin
+Scenario: 旧ホストで必要バージョンを確認する
+  Given 利用者が PowerShell 7.6 未満を使用している
+  When 新版のマニフェストをインポートする
+  Then インポートが拒否され、必要なバージョンが 7.6 と分かる
+
+Scenario: 自動実行の起動先を移行する
+  Given バッチまたはタスクが powershell.exe を使用している
+  When README に従い起動先を PowerShell 7.6 以上の pwsh.exe に変更する
+  Then 変更後の実行環境で新版をインポートできる
+
 Scenario: モジュールをインポートして公開コマンドレットとヘルプを確認する
   Given PSSQLBulkCopy モジュールが配置されている
   When モジュールをインポートし Get-Command と Get-Help を実行する

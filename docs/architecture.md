@@ -6,9 +6,10 @@
 
 | 番号 | タイトル | ステータス | 決定の要約 |
 | :--- | :--- | :--- | :--- |
-| ADR-001 | [.NET Standard 2.0 準拠の PowerShell バイナリモジュールとして実装する](adr/ADR-001-binary-module-netstandard20.md) | Accepted | `netstandard2.0` と `PowerShellStandard.Library` で単一バイナリモジュールをビルドし PowerShell 5.1 / 7+ 双方に対応する |
+| ADR-001 | [.NET Standard 2.0 準拠の PowerShell バイナリモジュールとして実装する](adr/ADR-001-binary-module-netstandard20.md) | Deprecated | [ADR-004](adr/ADR-004-powershell-76.md) により置き換え |
 | ADR-002 | [System.Data.SqlClient の SqlBulkCopy を単一トランザクション内で実行する](adr/ADR-002-sqlbulkcopy-single-transaction.md) | Accepted | 1回の実行につき1接続・1トランザクションで `SqlBulkCopy` を実行し、全件完了時のみコミットする |
 | ADR-003 | [2行目に SQL Server 型名を持つ独自 CSV 形式とインメモリ DataTable 経由のロードを採用する](adr/ADR-003-typed-csv-and-inmemory-datatable.md) | Accepted | 2行目に型名を持つ CSV をインメモリ `DataTable` へ変換してから DB 接続し、接続前に CSV エラーを検知する |
+| ADR-004 | [PowerShell 7.6 LTS 以上に対応環境を統一する](adr/ADR-004-powershell-76.md) | Accepted | `net10.0` のバイナリと最低バージョンを指定したマニフェストを配布する |
 
 ## アーキテクチャスタイル・分割方針定義
 
@@ -16,9 +17,9 @@
 
 ```mermaid
 flowchart TB
-    subgraph Host["PowerShell ホストプロセス (PowerShell 5.1 / 7+)"]
+    subgraph Host["PowerShell ホストプロセス (7.6 以上)"]
         Manifest["PSSQLBulkCopy.psd1<br/>(モジュールマニフェスト)"]
-        subgraph Assembly["PSSQLBulkCopy.dll (.NET Standard 2.0)"]
+        subgraph Assembly["PSSQLBulkCopy.dll (.NET 10)"]
             Cmdlet["コマンドレット層<br/>(境界・I/O・DB制御)"]
             Parser["CSV 変換層<br/>(純粋ロジック)"]
             Mapper["型マッピング層<br/>(純粋ロジック)"]
@@ -57,10 +58,10 @@ flowchart TB
 
 | 区分 | 技術・製品 | バージョン / 制約 | 役割・選定理由 |
 | :--- | :--- | :--- | :--- |
-| 実装言語・ターゲット | C# / `.NET Standard 2.0` | `netstandard2.0` | PowerShell 5.1（.NET Framework）と PowerShell 7+（.NET）の両方で単一成果物を動作させるため（[ADR-001](adr/ADR-001-binary-module-netstandard20.md)） |
-| PowerShell API 参照 | `PowerShellStandard.Library` | `5.1.0-preview-06`（`PrivateAssets="All"`） | 実行時の PowerShell ホストが提供するランタイムへバインドするため（[ADR-001](adr/ADR-001-binary-module-netstandard20.md)） |
+| 実装言語・ターゲット | C# / .NET 10 | `net10.0` | 最低対応ホストのランタイムに合わせる（[ADR-004](adr/ADR-004-powershell-76.md)） |
+| PowerShell API 参照 | `System.Management.Automation` | 7.6 系（ビルド時のみ） | 最低対応バージョンの API を使い、実行時はホストのアセンブリを使用する |
 | SQL クライアント | `System.Data.SqlClient` | `4.8.6` | `SqlBulkCopy` による高速一括登録とトランザクション制御のため（[ADR-002](adr/ADR-002-sqlbulkcopy-single-transaction.md)） |
-| 実行ランタイム | Windows PowerShell / PowerShell | 5.1 / 7 以降 | 想定利用者の PowerShell 実行環境 |
+| 実行ランタイム | PowerShell | 7.6 LTS 以上 | 自動実行を含めて `pwsh` を使う |
 | テスト基盤（.NET） | xUnit / Shouldly / Testcontainers for .NET / Stryker.NET | テストプロジェクトは `net10.0`、`Microsoft.PowerShell.SDK` 7.6.10 固定 | 単体テスト、モジュール間結合テスト、SQL Server コンテナを用いたソフトウェア間結合テスト、ミューテーションテスト |
 | テスト・Lint 基盤（PowerShell） | Pester / PSScriptAnalyzer | Pester 5.0 以上 | モジュール検証、システムテスト、マニフェスト・スクリプト静的解析 |
 
@@ -80,8 +81,8 @@ flowchart TB
 | :--- | :--- | :--- |
 | ビルド・配布パッケージ | `dotnet publish --configuration Release` により `PSSQLBulkCopy.dll`・`PSSQLBulkCopy.psd1`・依存アセンブリを出力し、PowerShell Gallery へ公開 | モジュール単位で単一ディレクトリ構成として配布する |
 | ローカル開発基盤 | ルートの `Makefile`（`SHELL := pwsh`） | Windows / macOS / Linux 共通の単一エントリポイントとしてビルド・テスト・品質ゲートを実行する |
-| CI 基盤 | GitHub Actions（`.github/workflows/quality.yml`） | Linux ランナーで品質ゲートおよび SQL Server on Linux コンテナを用いたテストを実行し、Windows ランナーで Windows PowerShell 5.1 のモジュール検証を実行する |
-| 非機能: 対応環境（PowerShell 5.1 / 7+） | `netstandard2.0` と `PowerShellStandard.Library` 5.1 をターゲットにビルド | `System.Data.SqlClient` 4.8.6 がサポートする OS・ランタイムおよび TLS 仕様に依存する |
+| CI 基盤 | GitHub Actions（`.github/workflows/quality.yml`） | Linux で PowerShell 7.6 と SQL Server on Linux コンテナを使用し、品質ゲートを実行する。5.1 専用ジョブは設けない |
+| 非機能: 対応環境 | マニフェストで最低バージョンを指定 | 対象外のホストで DLL を読み込む前に必要バージョンを通知する |
 | 非機能: 文字コード（UTF-8） | `Encoding.UTF8` を明示してファイルを読み込み | UTF-8 以外（Shift_JIS 等）の CSV は文字化けまたは変換エラーとなる |
 | 非機能: データ整合性（全件成功／全件ロールバック） | `SqlTransaction` に紐づけた `SqlBulkCopy` 実行と `using` による自動ロールバック | 全行を `DataTable` にインメモリ展開するため、利用可能メモリを超える巨大 CSV は処理できない |
 | 非機能: 接続制御（タイムアウト） | `ConnectionTimeout` を `SqlConnectionStringBuilder.ConnectTimeout` へ設定 | バルクコピー自体のコマンドタイムアウト（`SqlBulkCopy.BulkCopyTimeout`、既定 30 秒）とは別制御となる |
