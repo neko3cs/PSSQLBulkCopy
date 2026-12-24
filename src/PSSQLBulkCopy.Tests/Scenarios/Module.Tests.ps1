@@ -83,7 +83,7 @@ Describe 'Invoke-SqlBulkCopy のパラメーター' -Tag 'Module' {
     $bad = Join-Path $TestDrive 'short.csv'
     Set-Content -Path $bad -Value @('A', 'int')
     { Invoke-SqlBulkCopy -ServerInstance '192.0.2.1' -Database d -Username u -Password p -TableName t -CsvFilePath $bad -ErrorAction Stop } |
-      Should -Throw
+      Should -Throw -ExpectedMessage '*カラム名行、型名行、値行からなる3行以上のCSVに対応しています。*'
   }
 }
 
