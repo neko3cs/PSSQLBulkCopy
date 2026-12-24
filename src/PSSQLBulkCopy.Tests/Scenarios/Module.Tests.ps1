@@ -89,14 +89,14 @@ Describe 'Invoke-SqlBulkCopy のパラメーター' -Tag 'Module' {
 
 Describe 'ヘルプ表示' -Tag 'Module' {
   BeforeAll {
-    $help = Get-Help Invoke-SqlBulkCopy -Full -ErrorAction Stop
+    $script:cmdletHelp = Get-Help Invoke-SqlBulkCopy -Full -ErrorAction Stop
   }
 
   It '概要から CSV を SQL Server に一括登録する用途が分かる' {
-    $help.Name | Should -Be 'Invoke-SqlBulkCopy'
-    $help.Synopsis | Should -Match 'CSV'
-    $help.Synopsis | Should -Match 'SQL\s*Server'
-    $help.Synopsis | Should -Match '一括|バルク|bulk'
+    $script:cmdletHelp.Name | Should -Be 'Invoke-SqlBulkCopy'
+    $script:cmdletHelp.Synopsis | Should -Match 'CSV'
+    $script:cmdletHelp.Synopsis | Should -Match 'SQL\s*Server'
+    $script:cmdletHelp.Synopsis | Should -Match '一括|バルク|bulk'
   }
 
   It '<ParameterName> に指定内容を示す説明がある' -ForEach @(
@@ -108,7 +108,7 @@ Describe 'ヘルプ表示' -Tag 'Module' {
     @{ ParameterName = 'CsvFilePath'; Pattern = 'ファイル|file path' }
     @{ ParameterName = 'ConnectionTimeout'; Pattern = '秒|seconds' }
   ) {
-    $parameter = @($help.Parameters.Parameter | Where-Object Name -EQ $ParameterName)
+    $parameter = @($script:cmdletHelp.Parameters.Parameter | Where-Object Name -EQ $ParameterName)
     $parameter | Should -HaveCount 1
     $description = $parameter[0].Description.Text -join ' '
     $description.Trim() | Should -Not -Be $ParameterName
