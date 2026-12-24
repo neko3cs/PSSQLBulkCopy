@@ -63,6 +63,25 @@ public sealed class BulkCopyIntegrationTests : IDisposable
   }
 
   [Fact]
+  public void 主キー重複で既存行を保持し先行する追加行も取り消す()
+  {
+    var table = SqlServerFixture.NewTableName();
+    _sql.Execute($"CREATE TABLE {table} (Id int NOT NULL PRIMARY KEY, Name nvarchar(50) NOT NULL)");
+    _sql.Execute($"INSERT INTO {table} VALUES (1, N'Alice'), (2, N'Bob')");
+    var snapshot = $"SELECT (SELECT Id, Name FROM {table} ORDER BY Id FOR JSON PATH)";
+    var before = _sql.Scalar(snapshot).ShouldBeOfType<string>();
+
+    var result = Run(table, WriteCsv("Id,Name", "int,nvarchar", "3,Carol", "2,Changed"));
+
+    // コマンドレットが使用する System.Data.SqlClient の主キー違反を識別する。
+#pragma warning disable CS0618
+    var error = CmdletHost.Find<System.Data.SqlClient.SqlException>(result.Error);
+#pragma warning restore CS0618
+    error.ShouldNotBeNull().Number.ShouldBe(2627);
+    _sql.Scalar(snapshot).ShouldBe(before);
+  }
+
+  [Fact]
   public void 途中の行で失敗した場合は先行行を含めて全件ロールバックされる()
   {
     var table = SqlServerFixture.NewTableName();
