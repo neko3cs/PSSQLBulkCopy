@@ -48,8 +48,13 @@ Scenario: 正常な UTF-8 CSV を単一トランザクションで一括登録�
   Then 標準出力へ何も出力されず正常終了する
   And 対象テーブルに CSV の全データ行が文字化けなく登録されている
 
-Scenario: 不正な CSV は DB へ接続せずエラー終了する
-  Given 3行未満または列数・型・値に不備がある CSV が用意されている
+Scenario: CSV の行数不足を接続前に通知する
+  Given 3行未満の CSV が用意されている
+  When 接続できない SQL Server を指定して Invoke-SqlBulkCopy を実行する
+  Then SQL Server へ接続せず、カラム名行、型名行、値行の3行以上が必要だと分かるエラーで終了する
+
+Scenario: 列数・型・値に不備がある CSV は DB へ接続せずエラー終了する
+  Given 3行以上で列数・型・値のいずれかに不備がある CSV が用意されている
   When Invoke-SqlBulkCopy を実行する
   Then SQL Server へ接続せずエラーが通知されて異常終了する
 
