@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <None Include="PSSQLBulkCopy.psd1" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="PSSQLBulkCopy.dll-Help.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<helpItems xmlns="http://msh" schema="maml"
+           xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
+           xmlns:maml="http://schemas.microsoft.com/maml/2004/10"
+           xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+  <command:command>
+    <command:details>
+      <command:name>Invoke-SqlBulkCopy</command:name>
+      <command:verb>Invoke</command:verb>
+      <command:noun>SqlBulkCopy</command:noun>
+      <maml:description>
+        <maml:para>CSV のデータを SQL Server のテーブルに一括登録します。</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>CSV の1行目に列名、2行目に SQL Server の型名、3行目以降にデータを指定します。列の順序は登録先のテーブルに合わせてください。</maml:para>
+      <maml:para>CSV を検証してから接続し、すべての行を単一のトランザクションで登録します。</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <maml:name>Invoke-SqlBulkCopy</maml:name>
+        <command:parameter required="false" position="0" pipelineInput="false" globbing="false" aliases="none">
+          <maml:name>ServerInstance</maml:name>
+          <command:parameterValue required="true">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="true" position="1" pipelineInput="false" globbing="false" aliases="none">
+          <maml:name>Database</maml:name>
+          <command:parameterValue required="true">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="true" position="2" pipelineInput="false" globbing="false" aliases="none">
+          <maml:name>Username</maml:name>
+          <command:parameterValue required="true">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="true" position="3" pipelineInput="false" globbing="false" aliases="none">
+          <maml:name>Password</maml:name>
+          <command:parameterValue required="true">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="true" position="4" pipelineInput="false" globbing="false" aliases="none">
+          <maml:name>TableName</maml:name>
+          <command:parameterValue required="true">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="true" position="5" pipelineInput="false" globbing="false" aliases="none">
+          <maml:name>CsvFilePath</maml:name>
+          <command:parameterValue required="true">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" position="6" pipelineInput="false" globbing="false" aliases="none">
+          <maml:name>ConnectionTimeout</maml:name>
+          <command:parameterValue required="true">Int32</command:parameterValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" position="0" pipelineInput="false" globbing="false" aliases="none">
+        <maml:name>ServerInstance</maml:name>
+        <maml:description><maml:para>接続先の SQL Server インスタンス名を指定します。名前付きの場合は ComputerName\InstanceName の形式を使います。</maml:para></maml:description>
+        <command:parameterValue required="true">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>実行端末のコンピューター名</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" position="1" pipelineInput="false" globbing="false" aliases="none">
+        <maml:name>Database</maml:name>
+        <maml:description><maml:para>接続先のデータベース名を指定します。</maml:para></maml:description>
+        <command:parameterValue required="true">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue></dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" position="2" pipelineInput="false" globbing="false" aliases="none">
+        <maml:name>Username</maml:name>
+        <maml:description><maml:para>SQL Server 認証に使うログイン ID を指定します。</maml:para></maml:description>
+        <command:parameterValue required="true">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue></dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" position="3" pipelineInput="false" globbing="false" aliases="none">
+        <maml:name>Password</maml:name>
+        <maml:description><maml:para>Username で指定したログイン ID のパスワードを指定します。</maml:para></maml:description>
+        <command:parameterValue required="true">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue></dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" position="4" pipelineInput="false" globbing="false" aliases="none">
+        <maml:name>TableName</maml:name>
+        <maml:description><maml:para>データを登録するテーブル名を指定します。</maml:para></maml:description>
+        <command:parameterValue required="true">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue></dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" position="5" pipelineInput="false" globbing="false" aliases="none">
+        <maml:name>CsvFilePath</maml:name>
+        <maml:description><maml:para>読み込む UTF-8 の CSV ファイルのパスを指定します。</maml:para></maml:description>
+        <command:parameterValue required="true">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue></dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" position="6" pipelineInput="false" globbing="false" aliases="none">
+        <maml:name>ConnectionTimeout</maml:name>
+        <maml:description><maml:para>SQL Server への接続を待つ秒数を 0 ～ 65534 で指定します。0 は無制限です。</maml:para></maml:description>
+        <command:parameterValue required="true">Int32</command:parameterValue>
+        <dev:type><maml:name>System.Int32</maml:name></dev:type>
+        <dev:defaultValue>15</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+  </command:command>
+</helpItems>
